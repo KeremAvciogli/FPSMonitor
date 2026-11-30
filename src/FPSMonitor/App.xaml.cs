@@ -110,7 +110,7 @@ public partial class App : Application
         if (game != lastGame) manual = null;
         lastGame = game;
 
-        bool show = manual ?? (s.AlwaysShow || game);
+        bool show = manual ?? s.Show switch { ShowMode.Always => true, ShowMode.Never => false, _ => game };
         bool ui = main!.IsVisible;
         sensorsWanted = show || ui; // no sensor polling while nothing is on screen
         if (!show) overlay!.Hide();
@@ -157,7 +157,8 @@ public partial class App : Application
     {
         if (game) return f is { } v ? $"Oyunda: {ProcessName(pid)}, {v.Fps:0} FPS" : $"Oyunda: {ProcessName(pid)}";
         if (manual == false) return "Overlay gizlendi. Ctrl+Shift+O ile geri açabilirsin.";
-        return shown ? "Overlay ekranda." : "Oyun bekleniyor. Oyun açılınca overlay kendiliğinden görünür.";
+        if (shown) return "Overlay ekranda.";
+        return s.Show == ShowMode.Never ? "Overlay kapalı (Gösterme seçili)." : "Oyun bekleniyor. Oyun açılınca overlay kendiliğinden görünür.";
     }
 
     bool NeedsPawnIo(HardwareSource.Snapshot snap) => s.CpuTemp && latest != null && snap.CpuTemp == null;

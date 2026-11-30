@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace FPSMonitor;
 
+/// <summary>When the overlay is on screen: only while a game runs, always, or never.</summary>
+public enum ShowMode { Game, Always, Never }
+
 public class Settings
 {
     public bool Fps { get; set; } = true;
@@ -13,7 +16,7 @@ public class Settings
     public bool GpuTemp { get; set; } = true;
     public bool Vram { get; set; } = true;
     public bool Ram { get; set; } = true;
-    public bool AlwaysShow { get; set; }
+    public ShowMode Show { get; set; } = ShowMode.Game;
     public double FontSize { get; set; } = 15;
     public bool Advanced { get; set; }
     public List<string> AdvancedSensors { get; set; } = [];

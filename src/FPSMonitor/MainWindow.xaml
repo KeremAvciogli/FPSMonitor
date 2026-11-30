@@ -20,8 +20,6 @@
     <DockPanel Margin="24,20">
         <!-- Header: what the app is doing right now -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <Button DockPanel.Dock="Right" Content="Overlay'i göster / gizle" Click="Toggle_Click"
-                    VerticalAlignment="Center" ToolTip="Kısayol: Ctrl+Shift+O" />
             <Image DockPanel.Dock="Left" Source="/Assets/logo.png" Width="48" Height="48" Margin="0,2,14,0"
                    VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" />
             <StackPanel>
@@ -78,7 +76,12 @@
                               Checked="Drag_Changed" Unchecked="Drag_Changed"
                               ToolTip="Açıkken küçük ekrandaki göstergeyi fareyle sürükleyebilirsin; overlay ekrandaysa o da birlikte kayar." />
                 <CheckBox IsChecked="{Binding EdgeGap}" Content="Kenarda küçük boşluk bırak" Margin="0,10,0,0" />
-                <CheckBox IsChecked="{Binding AlwaysShow}" Content="Oyun yokken de göster" />
+                <TextBlock Text="Ne zaman görünsün?" Margin="0,12,0,2" />
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="ShowGameRadio" GroupName="Show" Content="Oyun açıkken" Checked="Show_Changed" Margin="0,0,16,0" />
+                    <RadioButton x:Name="ShowAlwaysRadio" GroupName="Show" Content="Hep göster" Checked="Show_Changed" Margin="0,0,16,0" />
+                    <RadioButton x:Name="ShowNeverRadio" GroupName="Show" Content="Gösterme" Checked="Show_Changed" />
+                </StackPanel>
                 <CheckBox x:Name="AutostartBox" Content="Windows açılınca arka planda başlat"
                           Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
 

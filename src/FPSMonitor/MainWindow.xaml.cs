@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         this.app = app;
         DataContext = s;
         (s.Advanced ? AdvancedRadio : StandardRadio).IsChecked = true;
+        (s.Show switch { ShowMode.Always => ShowAlwaysRadio, ShowMode.Never => ShowNeverRadio, _ => ShowGameRadio }).IsChecked = true;
         AutostartBox.IsChecked = autostart;
         loaded = true;
         // Any checkbox bound to Settings: persist after the binding has written the value.
@@ -161,7 +162,11 @@ public partial class MainWindow : Window
     }
 
     void Sensors_Click(object sender, RoutedEventArgs e) => app.OpenSensors();
-    void Toggle_Click(object sender, RoutedEventArgs e) => app.Toggle();
+    // Radio buttons in one group: only one display mode can be ticked. SaveLater (bubbling) saves and refreshes.
+    void Show_Changed(object sender, RoutedEventArgs e) =>
+        s.Show = ShowAlwaysRadio.IsChecked == true ? ShowMode.Always
+               : ShowNeverRadio.IsChecked == true ? ShowMode.Never
+               : ShowMode.Game;
 
     void Log_Click(object sender, RoutedEventArgs e)
     {

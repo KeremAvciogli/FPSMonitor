@@ -47,6 +47,7 @@ public class SettingsTests
         var s = Settings.Load(path);
         Assert.True(s.Fps);
         Assert.False(s.Advanced);
+        Assert.Equal(ShowMode.Game, s.Show); // default: only while a game runs
         File.Delete(path);
     }
 
@@ -54,10 +55,11 @@ public class SettingsTests
     public void Save_then_Load_roundtrips()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
-        new Settings { Ram = false, X = 0.3, AdvancedSensors = ["/gpu-nvidia/0/fan/1"] }.Save(path);
+        new Settings { Ram = false, X = 0.3, Show = ShowMode.Never, AdvancedSensors = ["/gpu-nvidia/0/fan/1"] }.Save(path);
         var s = Settings.Load(path);
         Assert.False(s.Ram);
         Assert.Equal(0.3, s.X);
+        Assert.Equal(ShowMode.Never, s.Show);
         Assert.Equal(new[] { "/gpu-nvidia/0/fan/1" }, s.AdvancedSensors);
         File.Delete(path);
     }
