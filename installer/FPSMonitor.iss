@@ -1,4 +1,4 @@
-; FPSMonitor installer (Inno Setup 6). Build with build.ps1, which publishes the app first
+﻿; FPSMonitor installer (Inno Setup 6). Build with build.ps1, which publishes the app first
 ; and passes the version from FPSMonitor.csproj:  ISCC /DAppVer=1.0.0 installer\FPSMonitor.iss
 
 #ifndef AppVer
@@ -37,8 +37,17 @@ RestartApplications=no
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+turkish.PawnIoTask=CPU sıcaklığı için PawnIO sürücüsünü kur (önerilir, internet gerekir)
+english.PawnIoTask=Install the PawnIO driver for CPU temperature (recommended, needs internet)
+turkish.PawnIoStatus=PawnIO sürücüsü kuruluyor...
+english.PawnIoStatus=Installing the PawnIO driver...
+turkish.Drivers=Sürücüler:
+english.Drivers=Drivers:
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "pawnio"; Description: "{cm:PawnIoTask}"; GroupDescription: "{cm:Drivers}"
 
 [Files]
 Source: "..\publish\FPSMonitor.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -52,6 +61,12 @@ Name: "{autoprograms}\FPSMonitor"; Filename: "{app}\FPSMonitor.exe"
 Name: "{autodesktop}\FPSMonitor"; Filename: "{app}\FPSMonitor.exe"; Tasks: desktopicon
 
 [Run]
+; .NET and the C++ runtime are inside the self-contained exe; the only external prerequisite is PawnIO.
+; Its licence is freeware/proprietary, so it is not bundled: winget fetches the official signed build.
+; Skipped silently when winget is missing; the app then offers its own "PawnIO'yu kur" button.
+Filename: "{localappdata}\Microsoft\WindowsApps\winget.exe"; \
+  Parameters: "install namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"; \
+  StatusMsg: "{cm:PawnIoStatus}"; Tasks: pawnio; Flags: runhidden waituntilterminated skipifdoesntexist
 ; shellexec: the exe's manifest asks for admin, which a plain CreateProcess cannot satisfy.
 Filename: "{app}\FPSMonitor.exe"; Description: "{cm:LaunchProgram,FPSMonitor}"; Flags: nowait postinstall skipifsilent shellexec
 

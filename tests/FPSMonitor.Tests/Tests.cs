@@ -123,6 +123,41 @@ public class HardwareTests
     }
 
     [Fact]
+    public void Amd_ryzen_and_radeon_names_are_found()
+    {
+        var list = new[]
+        {
+            R("/amdcpu/0", HardwareType.Cpu, SensorType.Temperature, "Core (Tctl)", 68),
+            R("/gpu-amd/0", HardwareType.GpuAmd, SensorType.Load, "GPU Core", 88),
+            R("/gpu-amd/0", HardwareType.GpuAmd, SensorType.Temperature, "GPU Hot Spot", 80),
+            R("/gpu-amd/0", HardwareType.GpuAmd, SensorType.SmallData, "D3D Dedicated Memory Used", 6144),
+            R("/gpu-amd/0", HardwareType.GpuAmd, SensorType.SmallData, "D3D Dedicated Memory Total", 16384),
+        };
+        var s = HardwareSource.Pick(list);
+        Assert.Equal(68, s.CpuTemp);
+        Assert.Equal(88, s.GpuLoad);
+        Assert.Equal(80, s.GpuTemp);
+        Assert.Equal(6, s.VramUsedGb);
+        Assert.Equal(16, s.VramTotalGb);
+    }
+
+    [Fact]
+    public void Cpu_percent_from_system_time_deltas()
+    {
+        Assert.Equal(25f, HardwareSource.CpuPercent(idle: 750, kernel: 800, user: 200)); // 250 busy of 1000
+        Assert.Equal(0f, HardwareSource.CpuPercent(idle: 1000, kernel: 1000, user: 0));
+        Assert.Null(HardwareSource.CpuPercent(0, 0, 0));                                  // no time passed
+    }
+
+    [Fact]
+    public void Windows_memory_and_cpu_counters_work_here()
+    {
+        var (used, total) = Native.Memory();
+        Assert.True(total > 1 && used > 0 && used < total);
+        Assert.True(Native.GetSystemTimes(out _, out long kernel, out _) && kernel > 0);
+    }
+
+    [Fact]
     public void Missing_cpu_temp_is_null_and_igpu_only_works()
     {
         var list = new[]

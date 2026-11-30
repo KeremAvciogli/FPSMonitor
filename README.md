@@ -16,7 +16,7 @@ FPS   144  6.9 ms
 ```
 
 ## Kullanım (TR)
-1. [Releases](../../releases/latest) sayfasından `FPSMonitor-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Uygulama yönetici izni ister (FPS ölçümü için gerekli).
+1. [Releases](../../releases/latest) sayfasından `FPSMonitor-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Başka bir şey (.NET vb.) kurman gerekmez; işaretli bırakırsan CPU sıcaklığı için PawnIO sürücüsü de kurulur. Uygulama yönetici izni ister (FPS ölçümü için gerekli).
 2. Oyunu aç (tam ekran ya da pencereli): overlay kendiliğinden görünür. **Ctrl+Shift+O** ile istediğin an aç/kapa.
 3. Açılan pencereden ayarla (kapatınca tepside çalışmaya devam eder; geri açmak için tepsi simgesine çift tıkla):
    - **Ekranda nerede dursun?** Küçük ekranda istediğin yere tıkla, hazır köşeleri seç ya da gerçek ekranda sürükle.
@@ -26,11 +26,11 @@ FPS   144  6.9 ms
    - **Windows açılınca arka planda başlat**: bilgisayar açılınca tepside sessizce başlar (UAC sormaz).
    - **Yazı boyutu**: overlay yazısını büyütüp küçült.
 
-**CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı için PawnIO sürücüsü gerekir. Penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
+**CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulumda bu seçeneği kaldırdıysan ya da internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (click on the mini screen, presets or drag), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
-CPU temperature needs the PawnIO driver: press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`.
+Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, optionally installs the PawnIO driver for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (click on the mini screen, presets or drag), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+CPU temperature (Intel and AMD) needs the PawnIO driver: the installer offers it, or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
 
 ## Limitations
 - Old **exclusive fullscreen** games (some DX9 titles) may draw over the overlay. Borderless/windowed and most modern fullscreen games work.

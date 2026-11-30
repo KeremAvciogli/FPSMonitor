@@ -11,6 +11,8 @@ public sealed class HardwareSource : IDisposable
         float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb);
 
     readonly Computer pc = new() { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true };
+    long lastIdle, lastKernel, lastUser;
+    float? cpuLoad;
 
     public HardwareSource() => pc.Open();
 
@@ -21,15 +23,39 @@ public sealed class HardwareSource : IDisposable
             h.Update();
             foreach (var sub in h.SubHardware) sub.Update();
         }
+        cpuLoad = SampleCpu();
     }
 
     public IEnumerable<ISensor> Sensors =>
         pc.Hardware.SelectMany(h => h.Sensors.Concat(h.SubHardware.SelectMany(s => s.Sensors)));
 
-    public Snapshot Read() => Pick(Sensors.Select(s =>
-        new Reading(s.Hardware.Identifier.ToString(), s.Hardware.HardwareType, s.SensorType, s.Name, s.Value)));
+    /// <summary>CPU load and RAM come straight from Windows (any CPU vendor); LHM's values are only a fallback.</summary>
+    public Snapshot Read()
+    {
+        var s = Pick(Sensors.Select(x =>
+            new Reading(x.Hardware.Identifier.ToString(), x.Hardware.HardwareType, x.SensorType, x.Name, x.Value)));
+        var (used, total) = Native.Memory();
+        return s with { CpuLoad = cpuLoad ?? s.CpuLoad, RamUsedGb = used ?? s.RamUsedGb, RamTotalGb = total ?? s.RamTotalGb };
+    }
 
-    static readonly string[] CpuTempNames = ["CPU Package", "Core (Tctl/Tdie)", "Tctl/Tdie", "Core Average"];
+    float? SampleCpu()
+    {
+        if (!Native.GetSystemTimes(out long idle, out long kernel, out long user)) return null;
+        float? load = lastKernel == 0 ? null : CpuPercent(idle - lastIdle, kernel - lastKernel, user - lastUser);
+        (lastIdle, lastKernel, lastUser) = (idle, kernel, user);
+        return load;
+    }
+
+    /// <summary>Busy share of CPU time between two GetSystemTimes samples (kernel time includes idle time).</summary>
+    public static float? CpuPercent(long idle, long kernel, long user)
+    {
+        long total = kernel + user;
+        return total <= 0 ? null : (float)Math.Clamp(100.0 * (total - idle) / total, 0, 100);
+    }
+
+    // Intel, AMD Ryzen (Tctl/Tdie variants), then averages as a last resort.
+    static readonly string[] CpuTempNames =
+        ["CPU Package", "Core (Tctl/Tdie)", "Tctl/Tdie", "Core (Tdie)", "Tdie", "Core (Tctl)", "Tctl", "CPU (Tctl/Tdie)", "Core Average", "Core Max"];
 
     public static Snapshot Pick(IEnumerable<Reading> all)
     {
@@ -58,9 +84,9 @@ public sealed class HardwareSource : IDisposable
             Find(r => Cpu(r) && r.Kind == SensorType.Load, "CPU Total"),
             cpuTemp,
             gpu == null ? null : GpuLoadOf(gpu),
-            Find(r => G(r) && r.Kind == SensorType.Temperature, "GPU Core"),
+            Find(r => G(r) && r.Kind == SensorType.Temperature, "GPU Core", "GPU Package", "GPU Hot Spot"),
             Gb(Find(r => G(r) && r.Kind == SensorType.SmallData, "GPU Memory Used", "D3D Dedicated Memory Used", "D3D Shared Memory Used")),
-            Gb(Find(r => G(r) && r.Kind == SensorType.SmallData, "GPU Memory Total", "D3D Shared Memory Total")),
+            Gb(Find(r => G(r) && r.Kind == SensorType.SmallData, "GPU Memory Total", "D3D Dedicated Memory Total", "D3D Shared Memory Total")),
             ramUsed,
             ramUsed + Find(Ram, "Memory Available"));
     }

@@ -29,7 +29,8 @@ public partial class MainWindow : Window
         AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(SaveLater));
         Screen.SizeChanged += (_, _) => PlacePreview();
         FooterText.Text = $"Sürüm {typeof(App).Assembly.GetName().Version!.ToString(3)}. " +
-                          "Pencereyi kapatınca FPSMonitor saatin yanındaki tepside çalışmaya devam eder.";
+                          "Pencereyi kapatınca FPSMonitor tepside çalışmaya devam eder. " +
+                          "Tamamen kapatmak için saatin yanındaki simgeye sağ tıkla ve Çıkış'ı seç.";
     }
 
     bool loaded; // ignore Checked events raised while the constructor sets initial state
@@ -119,7 +120,6 @@ public partial class MainWindow : Window
 
     void Sensors_Click(object sender, RoutedEventArgs e) => app.OpenSensors();
     void Toggle_Click(object sender, RoutedEventArgs e) => app.Toggle();
-    void Quit_Click(object sender, RoutedEventArgs e) => app.Quit();
 
     void Log_Click(object sender, RoutedEventArgs e)
     {
