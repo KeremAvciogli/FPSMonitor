@@ -22,9 +22,16 @@ public partial class App : Application
     SensorsWindow? sensorsWindow;
     string? fpsError, hotkeyError;
     bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
-    bool dragging, lastGame, errorShown;
-    int ticks, gamePid, namePid = -1;
+    bool lastGame, errorShown;
+    int gamePid, namePid = -1;
     string name = "";
+
+    // Sensors are read on a background thread (one LHM update takes ~100 ms) so the UI never stalls.
+    record Readings(HardwareSource.Snapshot Snap, List<(string, string)> Extras);
+    static readonly Readings NoReadings = new(new(null, null, null, null, null, null, null, null), []);
+    readonly object hwLock = new();
+    volatile Readings? latest;
+    volatile bool sensorsWanted = true;
 
     public bool Quitting { get; private set; }
 
@@ -48,8 +55,8 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
         s = Settings.Load();
         hw = new HardwareSource();
+        new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();
         overlay = new OverlayWindow();
-        overlay.Dragged += SavePosition;
         bool autostart = Autostart.Enabled;
         if (autostart) try { Autostart.Set(true); } catch { } // refresh the task in case the exe was moved
         main = new MainWindow(s, this, autostart);
@@ -77,7 +84,7 @@ public partial class App : Application
             hotkeyError = "Ctrl+Shift+O başka bir uygulama tarafından kullanılıyor; göster/gizle için bu penceredeki butonu kullan.";
 
         new Thread(() => { while (showSignal.WaitOne()) Dispatcher.BeginInvoke(ShowMain); }) { IsBackground = true }.Start();
-        new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Normal, (_, _) => Tick(), Dispatcher).Start();
+        new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick(), Dispatcher).Start();
         new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) =>
         {
             try { fps.EnsureRunning(); fpsError = null; }
@@ -103,36 +110,57 @@ public partial class App : Application
         if (game != lastGame) manual = null;
         lastGame = game;
 
-        bool show = dragging || (manual ?? (s.AlwaysShow || game));
+        bool show = manual ?? (s.AlwaysShow || game);
         bool ui = main!.IsVisible;
+        sensorsWanted = show || ui; // no sensor polling while nothing is on screen
         if (!show) overlay!.Hide();
         if (!show && !ui) return;
 
-        // shortcut: sensors are polled on the UI thread (a few ms); move to a background thread if it ever stutters.
-        if (ticks++ % 2 == 0) hw!.Update();
-        var snap = hw!.Read();
-        var lines = OverlayWindow.Lines(s, snap, fgFps, Extras());
-        if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(snap), NeedsPawnIo(snap));
+        var r0 = latest ?? NoReadings;
+        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras);
+        if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), NeedsPawnIo(r0.Snap));
         if (!show) return;
 
         overlay!.Render(lines, s.FontSize);
         overlay.Show();
-        if (dragging) return;
         var area = game ? Native.ClientRect(fg.Hwnd) : Native.MonitorOf(overlay.Hwnd, workArea: true);
         var r = Native.WindowRect(overlay.Hwnd);
-        var (x, y) = Settings.Place(s.X, s.Y, area, r.Right - r.Left, r.Bottom - r.Top);
+        var (x, y) = Settings.Place(s.X, s.Y, area, r.Right - r.Left, r.Bottom - r.Top, s.EdgeGap);
         Native.PlaceTopmost(overlay.Hwnd, x, y);
     }
 
+    void SensorLoop()
+    {
+        while (true)
+        {
+            if (sensorsWanted)
+            {
+                try
+                {
+                    lock (hwLock)
+                    {
+                        if (hw == null) return; // app is exiting
+                        hw.Update(latest?.Snap.GpuId, s.Advanced ? s.AdvancedSensors : []);
+                        latest = new Readings(hw.Read(), Extras());
+                    }
+                }
+                catch (Exception ex) { Log.Error(ex, "sensors"); }
+            }
+            Thread.Sleep(sensorsWanted ? 500 : 250);
+        }
+    }
+
+    /// <summary>Re-renders overlay and preview right away; called after every settings change.</summary>
+    public void Refresh() => Tick();
+
     string Status(bool game, int pid, (double Fps, double Ms)? f, bool shown)
     {
-        if (dragging) return "Overlay'i ekranda sürükle, bitince butona tekrar bas.";
         if (game) return f is { } v ? $"Oyunda: {ProcessName(pid)}, {v.Fps:0} FPS" : $"Oyunda: {ProcessName(pid)}";
         if (manual == false) return "Overlay gizlendi. Ctrl+Shift+O ile geri açabilirsin.";
         return shown ? "Overlay ekranda." : "Oyun bekleniyor. Oyun açılınca overlay kendiliğinden görünür.";
     }
 
-    bool NeedsPawnIo(HardwareSource.Snapshot snap) => s.CpuTemp && snap.CpuTemp == null && ticks > 2;
+    bool NeedsPawnIo(HardwareSource.Snapshot snap) => s.CpuTemp && latest != null && snap.CpuTemp == null;
 
     string? Warning(HardwareSource.Snapshot snap) =>
         fpsError ?? hotkeyError ?? (NeedsPawnIo(snap) ? "CPU sıcaklığı okunamıyor: bunun için PawnIO sürücüsü gerekli." : null);
@@ -153,8 +181,11 @@ public partial class App : Application
             catch { return false; } // winget missing
         }).ContinueWith(t =>
         {
-            hw!.Dispose();
-            hw = new HardwareSource();
+            lock (hwLock)
+            {
+                hw!.Dispose();
+                hw = new HardwareSource();
+            }
             if (!t.Result) Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true });
             done(t.Result);
         }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -164,22 +195,14 @@ public partial class App : Application
     {
         if (pid == namePid) return name; // called every tick; avoid reopening the process
         namePid = pid;
-        try { return name = Process.GetProcessById(pid).ProcessName; }
+        try { using var p = Process.GetProcessById(pid); return name = p.ProcessName; }
         catch { return name = ""; }
     }
 
-    IEnumerable<(string, string)> Extras() => !s.Advanced ? [] :
+    // Runs on the sensor thread inside hwLock.
+    List<(string, string)> Extras() => !s.Advanced ? [] :
         hw!.Sensors.Where(x => s.AdvancedSensors.Contains(x.Identifier.ToString()))
-                   .Select(x => (x.Name, SensorsWindow.Format(x)));
-
-    void SavePosition()
-    {
-        var r = Native.WindowRect(overlay!.Hwnd);
-        // Dragging is started from the settings window, so no game is in front: measure against the monitor.
-        var area = Native.MonitorOf(overlay.Hwnd, workArea: true);
-        (s.X, s.Y) = Settings.ToFraction(r.Left, r.Top, area, r.Right - r.Left, r.Bottom - r.Top);
-        s.Save();
-    }
+                   .Select(x => (x.Name, SensorsWindow.Format(x))).ToList();
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -188,13 +211,6 @@ public partial class App : Application
     }
 
     public void Toggle() { manual = !overlay!.IsVisible; Tick(); }
-
-    public void SetDragging(bool on)
-    {
-        dragging = on;
-        overlay!.DragMode = on;
-        Tick();
-    }
 
     public void ShowMain()
     {
@@ -207,8 +223,11 @@ public partial class App : Application
     public void OpenSensors()
     {
         if (sensorsWindow != null) { sensorsWindow.Activate(); return; }
-        hw!.Update();
-        sensorsWindow = new SensorsWindow(hw, s) { Owner = main };
+        lock (hwLock)
+        {
+            hw!.Update(null, []); // full update: normal polls skip GPUs that are not shown
+            sensorsWindow = new SensorsWindow(hw, s) { Owner = main };
+        }
         sensorsWindow.Closed += (_, _) => sensorsWindow = null;
         sensorsWindow.Show();
     }
@@ -224,7 +243,11 @@ public partial class App : Application
         if (overlay != null) Native.UnregisterHotKey(overlay.Hwnd, HotkeyId);
         tray?.Dispose();
         fps.Dispose();
-        hw?.Dispose();
+        lock (hwLock)
+        {
+            hw?.Dispose();
+            hw = null; // stops the sensor thread
+        }
         mutex?.Dispose();
         base.OnExit(e);
     }

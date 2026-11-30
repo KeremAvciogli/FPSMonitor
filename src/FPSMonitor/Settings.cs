@@ -37,12 +37,21 @@ public class Settings
         File.WriteAllText(path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    public static (int X, int Y) Place(double fx, double fy, Native.RECT area, int w, int h) =>
-        (area.Left + (int)Math.Round(fx * (area.Right - area.Left - w)),
-         area.Top + (int)Math.Round(fy * (area.Bottom - area.Top - h)));
+    /// <summary>Leave a small gap between the overlay and the screen edge.</summary>
+    public bool EdgeGap { get; set; } = true;
 
-    public static (double X, double Y) ToFraction(int x, int y, Native.RECT area, int w, int h) =>
-        (Frac(x - area.Left, area.Right - area.Left - w), Frac(y - area.Top, area.Bottom - area.Top - h));
+    /// <summary>Gap size as a share of the screen height (11 px on 1080p, 22 px on 4K).</summary>
+    public const double GapRatio = 0.01;
 
-    static double Frac(int offset, int free) => free <= 0 ? 0 : Math.Clamp((double)offset / free, 0, 1);
+    public static double Gap(double screenHeight, bool on) => on ? Math.Round(screenHeight * GapRatio) : 0;
+
+    public static (int X, int Y) Place(double fx, double fy, Native.RECT area, int w, int h, bool gap = false)
+    {
+        int m = (int)Gap(area.Bottom - area.Top, gap);
+        return (area.Left + m + (int)Math.Round(fx * (area.Right - area.Left - w - 2 * m)),
+                area.Top + m + (int)Math.Round(fy * (area.Bottom - area.Top - h - 2 * m)));
+    }
+
+    /// <summary>Inverse of Place on one axis: an offset within the free space as a clamped 0..1 fraction.</summary>
+    public static double Frac(double offset, double free) => free <= 0 ? 0 : Math.Clamp(offset / free, 0, 1);
 }

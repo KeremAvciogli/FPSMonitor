@@ -7,19 +7,31 @@ public sealed class HardwareSource : IDisposable
 {
     public record Reading(string Hw, HardwareType Type, SensorType Kind, string Name, float? Value);
 
+    /// <param name="GpuId">The GPU shown on the overlay, so the next update can skip the others.</param>
     public record Snapshot(float? CpuLoad, float? CpuTemp, float? GpuLoad, float? GpuTemp,
-        float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb);
+        float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb, string? GpuId = null);
 
     readonly Computer pc = new() { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true };
     long lastIdle, lastKernel, lastUser;
     float? cpuLoad;
+    int polls;
 
     public HardwareSource() => pc.Open();
 
-    public void Update()
+    /// <summary>
+    /// Updating a GPU costs 20-70 ms, the CPU a few ms. So normally only the CPU, memory, the shown GPU and the
+    /// hardware behind any Advanced sensor are updated; every 10th call (or with no GPU known) updates everything,
+    /// so a different GPU becoming the busiest is still noticed.
+    /// </summary>
+    public void Update(string? gpuId, IReadOnlyCollection<string> extraSensorIds)
     {
+        bool all = gpuId == null || polls++ % 10 == 0;
         foreach (var h in pc.Hardware)
         {
+            string id = h.Identifier.ToString();
+            bool needed = all || h.HardwareType is HardwareType.Cpu or HardwareType.Memory || id == gpuId
+                          || extraSensorIds.Any(x => x.StartsWith(id + "/", StringComparison.Ordinal));
+            if (!needed) continue;
             h.Update();
             foreach (var sub in h.SubHardware) sub.Update();
         }
@@ -88,7 +100,8 @@ public sealed class HardwareSource : IDisposable
             Gb(Find(r => G(r) && r.Kind == SensorType.SmallData, "GPU Memory Used", "D3D Dedicated Memory Used", "D3D Shared Memory Used")),
             Gb(Find(r => G(r) && r.Kind == SensorType.SmallData, "GPU Memory Total", "D3D Dedicated Memory Total", "D3D Shared Memory Total")),
             ramUsed,
-            ramUsed + Find(Ram, "Memory Available"));
+            ramUsed + Find(Ram, "Memory Available"),
+            gpu);
     }
 
     public void Dispose() => pc.Close();

@@ -33,12 +33,10 @@ public static class Native
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
 
-    /// <summary>Click-through when true; draggable when false. Never steals focus, never in Alt-Tab.</summary>
-    public static void SetClickThrough(IntPtr hwnd, bool on)
-    {
-        int ex = GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        SetWindowLong(hwnd, GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
-    }
+    /// <summary>Mouse clicks pass through to the game; never steals focus, never in Alt-Tab.</summary>
+    public static void SetClickThrough(IntPtr hwnd) =>
+        SetWindowLong(hwnd, GWL_EXSTYLE,
+            GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT);
 
     /// <summary>Moves to physical pixel position and re-asserts topmost (games can push us under).</summary>
     public static void PlaceTopmost(IntPtr hwnd, int x, int y) =>

@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using static System.FormattableString;
@@ -11,8 +10,6 @@ namespace FPSMonitor;
 public partial class OverlayWindow : Window
 {
     public IntPtr Hwnd { get; }
-    /// <summary>Raised after the user drops the overlay in drag mode.</summary>
-    public event Action? Dragged;
 
     static readonly Dictionary<string, Brush> LabelColors = new()
     {
@@ -25,18 +22,7 @@ public partial class OverlayWindow : Window
     {
         InitializeComponent();
         Hwnd = new WindowInteropHelper(this).EnsureHandle();
-        Native.SetClickThrough(Hwnd, true);
-        MouseLeftButtonDown += (_, _) => { DragMove(); Dragged?.Invoke(); };
-    }
-
-    public bool DragMode
-    {
-        set
-        {
-            Native.SetClickThrough(Hwnd, !value);
-            Frame.BorderBrush = value ? Brushes.Gold : Brushes.Transparent;
-            Cursor = value ? Cursors.SizeAll : null;
-        }
+        Native.SetClickThrough(Hwnd); // never takes clicks; position is set in the settings window
     }
 
     public void Render(List<(string Label, string Value)> lines, double fontSize)

@@ -16,13 +16,27 @@ public class SettingsTests
     }
 
     [Fact]
-    public void ToFraction_is_inverse_of_Place_and_clamped()
+    public void Frac_is_inverse_of_Place_and_clamped()
     {
         var area = new Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
-        var (fx, fy) = Settings.ToFraction(860, 490, area, 200, 100);
+        double fx = Settings.Frac(860, 1920 - 200), fy = Settings.Frac(490, 1080 - 100);
         Assert.Equal(0.5, fx, 3);
         Assert.Equal(0.5, fy, 3);
-        Assert.Equal((1.0, 0.0), Settings.ToFraction(5000, -50, area, 200, 100));
+        Assert.Equal((860, 490), Settings.Place(fx, fy, area, 200, 100));
+        Assert.Equal(1.0, Settings.Frac(5000, 1720));
+        Assert.Equal(0.0, Settings.Frac(-50, 980));
+        Assert.Equal(0.0, Settings.Frac(10, 0)); // overlay as big as the screen
+    }
+
+    [Fact]
+    public void Edge_gap_keeps_overlay_off_the_border_and_can_be_zero()
+    {
+        var area = new Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+        Assert.Equal((11, 11), Settings.Place(0, 0, area, 200, 100, gap: true));
+        Assert.Equal((1920 - 200 - 11, 1080 - 100 - 11), Settings.Place(1, 1, area, 200, 100, gap: true));
+        Assert.Equal((0, 0), Settings.Place(0, 0, area, 200, 100, gap: false));
+        Assert.Equal(22, Settings.Gap(2160, true));
+        Assert.Equal(0, Settings.Gap(2160, false));
     }
 
     [Fact]
@@ -69,12 +83,14 @@ public class FpsSourceTests
     }
 
     [Fact]
-    public void Old_frames_expire()
+    public void Old_frames_expire_and_dead_processes_are_forgotten()
     {
         var f = new FpsSource();
         f.OnLine(Header, 0);
         f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 100);
+        f.OnLine("old.exe,7,0x2,DXGI,10.0,0.1", 100);
         Assert.Null(f.Get(42, 1200));
+        Assert.Equal(0, f.TrackedProcesses);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace FPSMonitor;
 
@@ -35,12 +36,14 @@ public partial class MainWindow : Window
 
     bool loaded; // ignore Checked events raised while the constructor sets initial state
 
-    void SaveLater(object sender, RoutedEventArgs e) => Dispatcher.InvokeAsync(() => s.Save());
+    // After the binding has written the value: persist it and show it on the overlay right away.
+    void SaveLater(object sender, RoutedEventArgs e) => Dispatcher.InvokeAsync(() => { s.Save(); app.Refresh(); });
 
     /// <summary>Called every tick by App while the window is open.</summary>
     public void Update(List<(string Label, string Value)> lines, string status, string? warning, bool offerPawnIo)
     {
         OverlayWindow.Fill(PreviewText, lines);
+        PreviewText.FontSize = s.FontSize * PreviewScale;
         PlacePreview();
         StatusText.Text = status;
         WarningText.Text = warning;
@@ -64,7 +67,11 @@ public partial class MainWindow : Window
 
     void Size_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (loaded) s.Save();
+        if (!loaded) return;
+        // ValueChanged fires before the binding writes Settings.FontSize, so take the new value from the event.
+        s.FontSize = e.NewValue;
+        s.Save();
+        app.Refresh();
     }
 
     void PawnIo_Click(object sender, RoutedEventArgs e)
@@ -80,37 +87,72 @@ public partial class MainWindow : Window
         });
     }
 
+    // The mini screen is ~1/5 of a 1080p screen, but text that small is unreadable; 0.6 keeps size changes visible.
+    const double PreviewScale = 0.6;
+
+    double PreviewGap => Settings.Gap(Screen.Height, s.EdgeGap);
+
     void PlacePreview()
     {
         Preview.UpdateLayout();
-        Canvas.SetLeft(Preview, s.X * Math.Max(0, Screen.Width - Preview.ActualWidth));
-        Canvas.SetTop(Preview, s.Y * Math.Max(0, Screen.Height - Preview.ActualHeight));
+        double m = PreviewGap;
+        Canvas.SetLeft(Preview, m + s.X * Math.Max(0, Screen.Width - Preview.ActualWidth - 2 * m));
+        Canvas.SetTop(Preview, m + s.Y * Math.Max(0, Screen.Height - Preview.ActualHeight - 2 * m));
     }
 
-    void Screen_Click(object sender, MouseButtonEventArgs e)
+    Point? grab; // where inside the preview the mouse holds it while dragging
+
+    void Drag_Changed(object sender, RoutedEventArgs e)
     {
-        // The click point becomes the centre of the overlay.
+        bool on = DragToggle.IsChecked == true;
+        Screen.Cursor = on ? Cursors.SizeAll : null;
+        Preview.BorderBrush = on ? Brushes.Gold : Brushes.Transparent;
+    }
+
+    void Screen_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (DragToggle.IsChecked != true) return;
         var p = e.GetPosition(Screen);
-        double freeW = Screen.Width - Preview.ActualWidth, freeH = Screen.Height - Preview.ActualHeight;
-        SetPosition(freeW <= 0 ? 0 : (p.X - Preview.ActualWidth / 2) / freeW,
-                    freeH <= 0 ? 0 : (p.Y - Preview.ActualHeight / 2) / freeH);
+        var inPreview = e.GetPosition(Preview);
+        bool onPreview = inPreview.X >= 0 && inPreview.Y >= 0 && inPreview.X <= Preview.ActualWidth && inPreview.Y <= Preview.ActualHeight;
+        // Grabbing the preview keeps the grip point; clicking empty space centres the preview there.
+        grab = onPreview ? inPreview : new Point(Preview.ActualWidth / 2, Preview.ActualHeight / 2);
+        Screen.CaptureMouse();
+        MoveTo(p);
+    }
+
+    void Screen_Move(object sender, MouseEventArgs e)
+    {
+        if (grab != null) MoveTo(e.GetPosition(Screen));
+    }
+
+    void Screen_Up(object sender, MouseButtonEventArgs e) => Screen.ReleaseMouseCapture(); // LostMouseCapture saves
+
+    void Screen_LostCapture(object sender, MouseEventArgs e)
+    {
+        if (grab == null) return;
+        grab = null;
+        s.Save(); // once per drag, not on every mouse move
+    }
+
+    void MoveTo(Point p)
+    {
+        double m = PreviewGap;
+        s.X = Settings.Frac(p.X - grab!.Value.X - m, Screen.Width - Preview.ActualWidth - 2 * m);
+        s.Y = Settings.Frac(p.Y - grab.Value.Y - m, Screen.Height - Preview.ActualHeight - 2 * m);
+        PlacePreview();
+        app.Refresh(); // the real overlay follows the drag live
     }
 
     void Preset_Click(object sender, RoutedEventArgs e)
     {
         var xy = ((string)((Button)sender).Tag).Split(',');
-        SetPosition(double.Parse(xy[0], CultureInfo.InvariantCulture), double.Parse(xy[1], CultureInfo.InvariantCulture));
-    }
-
-    void SetPosition(double x, double y)
-    {
-        s.X = Math.Clamp(x, 0, 1);
-        s.Y = Math.Clamp(y, 0, 1);
+        s.X = double.Parse(xy[0], CultureInfo.InvariantCulture);
+        s.Y = double.Parse(xy[1], CultureInfo.InvariantCulture);
         s.Save();
         PlacePreview();
+        app.Refresh();
     }
-
-    void Drag_Changed(object sender, RoutedEventArgs e) => app.SetDragging(DragToggle.IsChecked == true);
 
     void Mode_Changed(object sender, RoutedEventArgs e)
     {
@@ -131,7 +173,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // Closing the window keeps the app running in the tray; leave drag mode so the overlay is click-through again.
+        // Closing the window keeps the app running in the tray.
         if (!app.Quitting) { e.Cancel = true; DragToggle.IsChecked = false; Hide(); }
         base.OnClosing(e);
     }

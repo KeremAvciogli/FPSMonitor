@@ -1,7 +1,7 @@
 <Window x:Class="FPSMonitor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="FPSMonitor" Width="800" Height="760" MinWidth="640" MinHeight="480"
+        Title="FPSMonitor" Width="800" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico">
     <Window.Resources>
         <Style x:Key="Swatch" TargetType="Rectangle">
@@ -41,7 +41,6 @@
             <TextBlock x:Name="FooterText" VerticalAlignment="Center" Opacity="0.6" TextWrapping="Wrap" />
         </DockPanel>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*" />
@@ -49,17 +48,20 @@
                 <ColumnDefinition Width="2*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Position: a miniature screen with a live preview; click anywhere to move the overlay there -->
+            <!-- Position: a miniature screen with a live preview; in drag mode the preview moves the real overlay -->
             <StackPanel Grid.Column="0">
                 <TextBlock Text="Ekranda nerede dursun?" FontSize="16" FontWeight="SemiBold" />
-                <TextBlock Text="Küçük ekranda istediğin yere tıkla." Opacity="0.7" Margin="0,2,0,10" />
+                <TextBlock Text="Hazır bir köşe seç ya da Sürükleyerek taşı'ya basıp küçük ekrandaki göstergeyi taşı."
+                           Opacity="0.7" Margin="0,2,0,10" TextWrapping="Wrap" />
                 <Border CornerRadius="8" Background="#1C1F24" BorderBrush="#3A3F47" BorderThickness="2"
                         ClipToBounds="True">
                     <Viewbox Stretch="Uniform">
-                        <Canvas x:Name="Screen" Width="384" Height="216" Background="Transparent" Cursor="Hand"
-                                MouseLeftButtonDown="Screen_Click"
-                                AutomationProperties.Name="Overlay konumu, tıklayarak seç">
-                            <Border x:Name="Preview" Background="#B4101010" CornerRadius="3" Padding="5,3">
+                        <Canvas x:Name="Screen" Width="384" Height="216" Background="Transparent"
+                                MouseLeftButtonDown="Screen_Down" MouseMove="Screen_Move" MouseLeftButtonUp="Screen_Up"
+                                LostMouseCapture="Screen_LostCapture"
+                                AutomationProperties.Name="Overlay konumu önizlemesi">
+                            <Border x:Name="Preview" Background="#B4101010" CornerRadius="3" Padding="5,3"
+                                    BorderThickness="1" BorderBrush="Transparent">
                                 <TextBlock x:Name="PreviewText" FontFamily="Consolas" FontSize="9" Foreground="White" />
                             </Border>
                         </Canvas>
@@ -72,9 +74,11 @@
                     <Button Content="Sol alt" Tag="0,1" Click="Preset_Click" Margin="0,0,6,6" />
                     <Button Content="Sağ alt" Tag="1,1" Click="Preset_Click" Margin="0,0,6,6" />
                 </WrapPanel>
-                <ToggleButton x:Name="DragToggle" Content="Gerçek ekranda sürükleyerek taşı"
-                              Checked="Drag_Changed" Unchecked="Drag_Changed" HorizontalAlignment="Left" Margin="0,4,0,0" />
-                <CheckBox IsChecked="{Binding AlwaysShow}" Content="Oyun yokken de göster" Margin="0,12,0,0" />
+                <ToggleButton x:Name="DragToggle" Content="Sürükleyerek taşı" HorizontalAlignment="Left"
+                              Checked="Drag_Changed" Unchecked="Drag_Changed"
+                              ToolTip="Açıkken küçük ekrandaki göstergeyi fareyle sürükleyebilirsin; overlay ekrandaysa o da birlikte kayar." />
+                <CheckBox IsChecked="{Binding EdgeGap}" Content="Kenarda küçük boşluk bırak" Margin="0,10,0,0" />
+                <CheckBox IsChecked="{Binding AlwaysShow}" Content="Oyun yokken de göster" />
                 <CheckBox x:Name="AutostartBox" Content="Windows açılınca arka planda başlat"
                           Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
 
@@ -130,6 +134,5 @@
                 </StackPanel>
             </StackPanel>
         </Grid>
-        </ScrollViewer>
     </DockPanel>
 </Window>

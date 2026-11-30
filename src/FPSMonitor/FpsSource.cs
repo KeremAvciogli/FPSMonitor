@@ -7,7 +7,7 @@ namespace FPSMonitor;
 /// <summary>Runs PresentMon (ETW, no injection) and keeps the last second of frame times per process.</summary>
 public sealed class FpsSource : IDisposable
 {
-    const long WindowMs = 1000;
+    const long WindowMs = 500; // short window: FPS reacts within half a second
     readonly Dictionary<int, Queue<(long T, double Ms)>> frames = [];
     int pidCol = -1, msCol = -1;
     Process? proc;
@@ -60,18 +60,24 @@ public sealed class FpsSource : IDisposable
         }
     }
 
-    /// <summary>Average FPS and frame time over the last second, or null if the process presented nothing.</summary>
+    /// <summary>Average FPS and frame time over the last half second, or null if the process presented nothing.</summary>
     public (double Fps, double Ms)? Get(int pid, long now)
     {
         lock (frames)
         {
+            // Drop processes that stopped drawing so the map does not grow over days of uptime.
+            foreach (var (key, queue) in frames.ToList())
+            {
+                Trim(queue, now);
+                if (queue.Count == 0) frames.Remove(key);
+            }
             if (!frames.TryGetValue(pid, out var q)) return null;
-            Trim(q, now);
-            if (q.Count == 0) return null;
             double avg = q.Average(f => f.Ms);
             return (1000 / avg, avg);
         }
     }
+
+    public int TrackedProcesses { get { lock (frames) return frames.Count; } }
 
     public (double Fps, double Ms)? Get(int pid) => Get(pid, Environment.TickCount64);
 

@@ -19,7 +19,7 @@ FPS   144  6.9 ms
 1. [Releases](../../releases/latest) sayfasından `FPSMonitor-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Başka bir şey (.NET vb.) kurman gerekmez; işaretli bırakırsan CPU sıcaklığı için PawnIO sürücüsü de kurulur. Uygulama yönetici izni ister (FPS ölçümü için gerekli).
 2. Oyunu aç (tam ekran ya da pencereli): overlay kendiliğinden görünür. **Ctrl+Shift+O** ile istediğin an aç/kapa.
 3. Açılan pencereden ayarla (kapatınca tepside çalışmaya devam eder; geri açmak için tepsi simgesine çift tıkla):
-   - **Ekranda nerede dursun?** Küçük ekranda istediğin yere tıkla, hazır köşeleri seç ya da gerçek ekranda sürükle.
+   - **Ekranda nerede dursun?** Hazır köşelerden birini seç ya da **Sürükleyerek taşı**'ya basıp penceredeki küçük ekranda göstergeyi sürükle (overlay ekrandaysa o da anında birlikte kayar). **Kenarda küçük boşluk bırak** seçeneğiyle ekran kenarına yapışık ya da biraz içeride durabilir.
    - **Neler görünsün?** Hangi değerlerin görüneceği.
    - **Mod**: *Standart* (sade) veya *Gelişmiş* → "Sensörleri seç…" ile çekirdek başına sıcaklık, MHz, Watt, fan, voltaj vb. her sensörü ekleyebilirsin.
    - **Oyun yokken de göster**: overlay masaüstünde de görünür.
@@ -29,7 +29,7 @@ FPS   144  6.9 ms
 **CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulumda bu seçeneği kaldırdıysan ya da internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, optionally installs the PawnIO driver for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (click on the mini screen, presets or drag), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, optionally installs the PawnIO driver for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
 CPU temperature (Intel and AMD) needs the PawnIO driver: the installer offers it, or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
 
 ## Limitations
@@ -43,6 +43,14 @@ Pencerede **Hata kaydını aç** butonuna bas ve `error.log` dosyasını gönder
 Press **Hata kaydını aç** in the window and send `error.log`.
 
 ## Sürüm notları / Changelog
+
+### 1.1.0
+- Veriler çok daha anlık: overlay saniyede 4 kez yenileniyor, FPS son yarım saniyeye göre hesaplanıyor, sensörler yarım saniyede bir okunuyor.
+- Gecikmeler ve takılmalar giderildi: sensörler artık arka planda okunuyor (her okuma ~100 ms sürüp pencereyi kilitliyordu). Sadece gösterilen ekran kartı okunduğu için işlemci yükü artmadı.
+- Tüm ayar değişiklikleri (göstergeler, konum, mod, yazı boyutu) overlay'e ve penceredeki önizlemeye anında yansıyor. Yazı boyutu kaydırıcısının geç değişme hatası düzeltildi.
+- Sürükleyerek taşı butonuna basınca göstergeyi penceredeki küçük ekranda sürükleyebiliyorsun; overlay ekrandaysa o da anında birlikte kayıyor, kapalıysa kapalı kalıyor. Gerçek ekranda sürükleme kaldırıldı.
+- Yeni seçenek: Kenarda küçük boşluk bırak (açıkken overlay ekran kenarına yapışmaz, kapatınca tam kenarda durur).
+- Uzun süre açık kalınca biriken küçük kaynak sızıntıları giderildi.
 
 ### 1.0.1
 - CPU kullanımı bazı sistemlerde (özellikle AMD) 0'da kalıyordu: artık doğrudan Windows'tan okunuyor, her işlemcide çalışır. RAM de Windows'tan okunuyor.
