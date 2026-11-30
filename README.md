@@ -42,14 +42,26 @@ CPU temperature (Intel and AMD) needs the PawnIO driver: the installer offers it
 Pencerede **Hata kaydını aç** butonuna bas ve `error.log` dosyasını gönder (`%APPDATA%\FPSMonitor\error.log`).
 Press **Hata kaydını aç** in the window and send `error.log`.
 
+## Sürüm notları / Changelog
+
+### 1.0.1
+- CPU kullanımı bazı sistemlerde (özellikle AMD) 0'da kalıyordu: artık doğrudan Windows'tan okunuyor, her işlemcide çalışır. RAM de Windows'tan okunuyor.
+- AMD Ryzen, AMD Radeon ve Intel Arc için ek sensör desteği: sıcaklık ve VRAM daha fazla sistemde görünür.
+- Kurulum, CPU sıcaklığı için PawnIO sürücüsünü de kurabiliyor (varsayılan olarak işaretli).
+- Pencerede Çıkış butonu kaldırıldı; kapatmak için tepsi simgesine sağ tıkla, Çıkış'ı seç.
+
+### 1.0.0
+- İlk sürüm: FPS, kare süresi, CPU/GPU kullanımı ve sıcaklığı, VRAM, RAM.
+- Oyun açılınca otomatik görünme (tam ekran ve pencereli), Ctrl+Shift+O kısayolu.
+- Konum seçici (küçük ekran, hazır köşeler, sürükle-bırak), Standart ve Gelişmiş mod.
+- Windows ile başlatma, yazı boyutu, hata kaydı, kurulum dosyası.
+
 ## Build
 Requires the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isdl.php).
 ```
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
-Runs the tests, publishes the single-file exe to `publish/` and builds `dist/FPSMonitor-Setup-<version>.exe` (version from `FPSMonitor.csproj`).
-Do not enable `EnableCompressionInSingleFile`: it unpacks every assembly into RAM (measured ~290 MB vs ~160 MB working set).
-Logo: `docs/logo.svg` is the design; `python docs/make_logo.py` renders `icon.ico` and the PNGs.
+Runs the tests and builds `dist/FPSMonitor-Setup-<version>.exe` (version from `src/FPSMonitor/FPSMonitor.csproj`).
 
 ## License
 MIT. Bundles PresentMon (MIT) and LibreHardwareMonitorLib (MPL-2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
