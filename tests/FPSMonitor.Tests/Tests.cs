@@ -1,0 +1,212 @@
+using System.IO;
+using FPSMonitor;
+using LibreHardwareMonitor.Hardware;
+
+namespace FPSMonitor.Tests;
+
+public class SettingsTests
+{
+    [Fact]
+    public void Place_corners_keep_overlay_inside_monitor()
+    {
+        var area = new Native.RECT { Left = 1920, Top = 0, Right = 3840, Bottom = 1080 };
+        Assert.Equal((1920, 0), Settings.Place(0, 0, area, 200, 100));
+        Assert.Equal((3640, 980), Settings.Place(1, 1, area, 200, 100));
+        Assert.Equal((2780, 0), Settings.Place(0.5, 0, area, 200, 100));
+    }
+
+    [Fact]
+    public void ToFraction_is_inverse_of_Place_and_clamped()
+    {
+        var area = new Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+        var (fx, fy) = Settings.ToFraction(860, 490, area, 200, 100);
+        Assert.Equal(0.5, fx, 3);
+        Assert.Equal(0.5, fy, 3);
+        Assert.Equal((1.0, 0.0), Settings.ToFraction(5000, -50, area, 200, 100));
+    }
+
+    [Fact]
+    public void Broken_json_falls_back_to_defaults()
+    {
+        var path = Path.GetTempFileName();
+        File.WriteAllText(path, "{ not json");
+        var s = Settings.Load(path);
+        Assert.True(s.Fps);
+        Assert.False(s.Advanced);
+        File.Delete(path);
+    }
+
+    [Fact]
+    public void Save_then_Load_roundtrips()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        new Settings { Ram = false, X = 0.3, AdvancedSensors = ["/gpu-nvidia/0/fan/1"] }.Save(path);
+        var s = Settings.Load(path);
+        Assert.False(s.Ram);
+        Assert.Equal(0.3, s.X);
+        Assert.Equal(new[] { "/gpu-nvidia/0/fan/1" }, s.AdvancedSensors);
+        File.Delete(path);
+    }
+}
+
+public class FpsSourceTests
+{
+    const string Header = "Application,ProcessID,SwapChainAddress,PresentRuntime,MsBetweenPresents,MsInPresentAPI";
+
+    [Fact]
+    public void Averages_frames_of_last_second_per_process()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 100);
+        f.OnLine("game.exe,42,0x1,DXGI,20.0,0.1", 200);
+        f.OnLine("other.exe,7,0x2,DXGI,5.0,0.1", 200);
+        var r = f.Get(42, 300);
+        Assert.NotNull(r);
+        Assert.Equal(15.0, r.Value.Ms, 3);
+        Assert.Equal(1000.0 / 15, r.Value.Fps, 3);
+        Assert.Null(f.Get(99, 300));
+    }
+
+    [Fact]
+    public void Old_frames_expire()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 100);
+        Assert.Null(f.Get(42, 1200));
+    }
+
+    [Fact]
+    public void Ignores_rows_before_header_and_bad_values()
+    {
+        var f = new FpsSource();
+        f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 0); // no header yet
+        f.OnLine(Header.ToLowerInvariant(), 0);      // header match is case-insensitive (v1 uses msBetweenPresents)
+        f.OnLine("game.exe,42,0x1,DXGI,NA,0.1", 10);
+        f.OnLine("game.exe,42,0x1,DXGI,8.0,0.1", 20);
+        Assert.Equal(8.0, f.Get(42, 30)!.Value.Ms, 3);
+    }
+}
+
+public class HardwareTests
+{
+    static HardwareSource.Reading R(string hw, HardwareType t, SensorType k, string name, float? v) => new(hw, t, k, name, v);
+
+    [Fact]
+    public void Picks_standard_values_and_busiest_discrete_gpu()
+    {
+        var list = new[]
+        {
+            R("/intelcpu/0", HardwareType.Cpu, SensorType.Load, "CPU Total", 34),
+            R("/intelcpu/0", HardwareType.Cpu, SensorType.Temperature, "Core Average", 55),
+            R("/intelcpu/0", HardwareType.Cpu, SensorType.Temperature, "CPU Package", 62),
+            R("/ram", HardwareType.Memory, SensorType.Data, "Memory Used", 14),
+            R("/ram", HardwareType.Memory, SensorType.Data, "Memory Available", 50),
+            R("/vram", HardwareType.Memory, SensorType.Data, "Memory Used", 99),
+            R("/gpu-intel-integrated/x", HardwareType.GpuIntel, SensorType.Load, "D3D 3D", 100),
+            R("/gpu-nvidia/0", HardwareType.GpuNvidia, SensorType.Load, "GPU Core", 10),
+            R("/gpu-nvidia/1", HardwareType.GpuNvidia, SensorType.Load, "GPU Core", 97),
+            R("/gpu-nvidia/1", HardwareType.GpuNvidia, SensorType.Temperature, "GPU Core", 71),
+            R("/gpu-nvidia/1", HardwareType.GpuNvidia, SensorType.SmallData, "GPU Memory Used", 18432),
+            R("/gpu-nvidia/1", HardwareType.GpuNvidia, SensorType.SmallData, "GPU Memory Total", 24576),
+        };
+        var s = HardwareSource.Pick(list);
+        Assert.Equal(34, s.CpuLoad);
+        Assert.Equal(62, s.CpuTemp);
+        Assert.Equal(97, s.GpuLoad);
+        Assert.Equal(71, s.GpuTemp);
+        Assert.Equal(18, s.VramUsedGb);
+        Assert.Equal(24, s.VramTotalGb);
+        Assert.Equal(14, s.RamUsedGb);
+        Assert.Equal(64, s.RamTotalGb);
+    }
+
+    [Fact]
+    public void Missing_cpu_temp_is_null_and_igpu_only_works()
+    {
+        var list = new[]
+        {
+            R("/amdcpu/0", HardwareType.Cpu, SensorType.Temperature, "Core (Tctl/Tdie)", null),
+            R("/gpu-intel-integrated/x", HardwareType.GpuIntel, SensorType.Load, "D3D 3D", 40),
+            R("/gpu-intel-integrated/x", HardwareType.GpuIntel, SensorType.SmallData, "D3D Shared Memory Used", 1024),
+            R("/gpu-intel-integrated/x", HardwareType.GpuIntel, SensorType.SmallData, "D3D Shared Memory Total", 8192),
+        };
+        var s = HardwareSource.Pick(list);
+        Assert.Null(s.CpuTemp);
+        Assert.Equal(40, s.GpuLoad);
+        Assert.Equal(1, s.VramUsedGb);
+        Assert.Equal(8, s.VramTotalGb);
+    }
+}
+
+public class OverlayTests
+{
+    [Fact]
+    public void Lines_skip_disabled_metrics_and_show_dash_for_missing()
+    {
+        var s = new Settings { GpuTemp = false, Vram = false, Ram = false, FrameTime = false };
+        var hw = new HardwareSource.Snapshot(34, null, 97, 71, 18, 24, 14, 64);
+        var lines = OverlayWindow.Lines(s, hw, (144.4, 6.9), []);
+        Assert.Equal(new[] { ("GPU", "97%"), ("CPU", "34%  —"), ("FPS", "144") }, lines);
+    }
+
+    [Fact]
+    public void All_off_group_is_dropped_and_extras_appended()
+    {
+        var s = new Settings { CpuLoad = false, CpuTemp = false };
+        var hw = new HardwareSource.Snapshot(null, null, null, null, null, null, 14.1f, 64);
+        var lines = OverlayWindow.Lines(s, hw, null, [("GPU Fan 1", "1040 RPM")]);
+        Assert.DoesNotContain(lines, l => l.Label == "CPU");
+        Assert.Contains(("RAM", "14.1 / 64.0 GB"), lines);
+        Assert.Contains(("FPS", "—  — ms"), lines);
+        Assert.Equal(("GPU Fan 1", "1040 RPM"), lines[^1]);
+    }
+}
+
+public class LogTests
+{
+    [Fact]
+    public void Error_appends_exception_with_stack_and_never_throws()
+    {
+        Log.Path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".log");
+        try { throw new InvalidOperationException("boom"); }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "test");
+            var text = File.ReadAllText(Log.Path);
+            Assert.Contains("boom", text);
+            Assert.Contains(nameof(Error_appends_exception_with_stack_and_never_throws), text); // stack trace kept
+        }
+        File.Delete(Log.Path);
+    }
+}
+
+public class AutostartTests
+{
+    [Fact]
+    public void Task_xml_is_valid_escaped_and_never_times_out()
+    {
+        var xml = Autostart.TaskXml(@"C:\Games & Tools\FPSMonitor.exe", @"PC\kavci");
+        var doc = System.Xml.Linq.XDocument.Parse(xml); // throws if the path broke the XML
+        var ns = doc.Root!.Name.Namespace;
+        Assert.Equal(@"C:\Games & Tools\FPSMonitor.exe", doc.Descendants(ns + "Command").Single().Value);
+        Assert.Equal("--tray", doc.Descendants(ns + "Arguments").Single().Value);
+        Assert.Equal("PT0S", doc.Descendants(ns + "ExecutionTimeLimit").Single().Value);
+        Assert.Equal("false", doc.Descendants(ns + "DisallowStartIfOnBatteries").Single().Value);
+    }
+}
+
+public class GameDetectorTests
+{
+    [Fact]
+    public void Rendering_app_is_a_game_unless_known_desktop_app()
+    {
+        Assert.True(GameDetector.IsGame("cs2", (240, 4.2)));          // windowed or fullscreen, no matter
+        Assert.True(GameDetector.IsGame("javaw", (60, 16.7)));        // Minecraft Java
+        Assert.False(GameDetector.IsGame("chrome", (60, 16.7)));      // video in a browser
+        Assert.False(GameDetector.IsGame("fpsmonitor", (30, 33)));    // our own settings window, case-insensitive
+        Assert.False(GameDetector.IsGame("cs2", (5, 200)));           // barely drawing
+        Assert.False(GameDetector.IsGame("cs2", null));               // not drawing at all
+    }
+}

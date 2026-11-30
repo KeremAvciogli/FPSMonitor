@@ -1,0 +1,231 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using WinForms = System.Windows.Forms;
+
+namespace FPSMonitor;
+
+public partial class App : Application
+{
+    const int HotkeyId = 1;
+    const uint MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_NOREPEAT = 0x4000, VK_O = 0x4F;
+    const string InstanceName = "FPSMonitor.SingleInstance";
+
+    Mutex? mutex;
+    Settings s = new();
+    HardwareSource? hw;
+    readonly FpsSource fps = new();
+    OverlayWindow? overlay;
+    MainWindow? main;
+    WinForms.NotifyIcon? tray;
+    SensorsWindow? sensorsWindow;
+    string? fpsError, hotkeyError;
+    bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
+    bool dragging, lastGame, errorShown;
+    int ticks, gamePid, namePid = -1;
+    string name = "";
+
+    public bool Quitting { get; private set; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        mutex = new Mutex(true, InstanceName, out bool first);
+        var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Show");
+        if (!first) { showSignal.Set(); Shutdown(); return; } // already running: bring its window up instead
+
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            ex.Handled = true; // keep running; one bad tick should not kill the overlay
+            Log.Error(ex.Exception, "UI");
+            if (errorShown) return; // the 500 ms timer would otherwise stack dialogs
+            errorShown = true;
+            MessageBox.Show($"{ex.Exception.Message}\n\nAyrıntılar kaydedildi:\n{Log.Path}", "FPSMonitor hatası",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            errorShown = false;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Error((Exception)ex.ExceptionObject, "crash");
+        TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
+        s = Settings.Load();
+        hw = new HardwareSource();
+        overlay = new OverlayWindow();
+        overlay.Dragged += SavePosition;
+        bool autostart = Autostart.Enabled;
+        if (autostart) try { Autostart.Set(true); } catch { } // refresh the task in case the exe was moved
+        main = new MainWindow(s, this, autostart);
+
+        var menu = new WinForms.ContextMenuStrip();
+        menu.Items.Add("FPSMonitor'ü aç", null, (_, _) => ShowMain());
+        menu.Items.Add("Overlay'i göster / gizle   (Ctrl+Shift+O)", null, (_, _) => Toggle());
+        menu.Items.Add(new WinForms.ToolStripSeparator());
+        menu.Items.Add("Çıkış", null, (_, _) => Quit());
+        tray = new WinForms.NotifyIcon
+        {
+            Icon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream,
+                WinForms.SystemInformation.SmallIconSize),
+            Text = "FPSMonitor",
+            Visible = true,
+            ContextMenuStrip = menu,
+        };
+        tray.MouseDoubleClick += (_, _) => ShowMain();
+
+        try { fps.Start(); }
+        catch (Exception ex) { fpsError = "FPS ölçümü başlatılamadı: " + ex.Message; Log.Error(ex, "PresentMon"); }
+
+        HwndSource.FromHwnd(overlay.Hwnd).AddHook(WndProc);
+        if (!Native.RegisterHotKey(overlay.Hwnd, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_O))
+            hotkeyError = "Ctrl+Shift+O başka bir uygulama tarafından kullanılıyor; göster/gizle için bu penceredeki butonu kullan.";
+
+        new Thread(() => { while (showSignal.WaitOne()) Dispatcher.BeginInvoke(ShowMain); }) { IsBackground = true }.Start();
+        new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Normal, (_, _) => Tick(), Dispatcher).Start();
+        new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) =>
+        {
+            try { fps.EnsureRunning(); fpsError = null; }
+            catch (Exception ex) { fpsError = "FPS ölçümü başlatılamadı: " + ex.Message; }
+        }, Dispatcher).Start();
+
+        if (!e.Args.Contains("--tray")) ShowMain(); // --tray: started with Windows, stay silent in the tray
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        Quitting = true; // let the settings window close instead of hiding, so Windows can log off
+        base.OnSessionEnding(e);
+    }
+
+    void Tick()
+    {
+        var fg = Native.Foreground();
+        var fgFps = fps.Get(fg.Pid);
+        // Once detected, a game stays a game while it is in front, even if a loading screen stops drawing.
+        if (GameDetector.IsGame(ProcessName(fg.Pid), fgFps)) gamePid = fg.Pid;
+        bool game = fg.Pid != 0 && fg.Pid == gamePid;
+        if (game != lastGame) manual = null;
+        lastGame = game;
+
+        bool show = dragging || (manual ?? (s.AlwaysShow || game));
+        bool ui = main!.IsVisible;
+        if (!show) overlay!.Hide();
+        if (!show && !ui) return;
+
+        // shortcut: sensors are polled on the UI thread (a few ms); move to a background thread if it ever stutters.
+        if (ticks++ % 2 == 0) hw!.Update();
+        var snap = hw!.Read();
+        var lines = OverlayWindow.Lines(s, snap, fgFps, Extras());
+        if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(snap), NeedsPawnIo(snap));
+        if (!show) return;
+
+        overlay!.Render(lines, s.FontSize);
+        overlay.Show();
+        if (dragging) return;
+        var area = game ? Native.ClientRect(fg.Hwnd) : Native.MonitorOf(overlay.Hwnd, workArea: true);
+        var r = Native.WindowRect(overlay.Hwnd);
+        var (x, y) = Settings.Place(s.X, s.Y, area, r.Right - r.Left, r.Bottom - r.Top);
+        Native.PlaceTopmost(overlay.Hwnd, x, y);
+    }
+
+    string Status(bool game, int pid, (double Fps, double Ms)? f, bool shown)
+    {
+        if (dragging) return "Overlay'i ekranda sürükle, bitince butona tekrar bas.";
+        if (game) return f is { } v ? $"Oyunda: {ProcessName(pid)}, {v.Fps:0} FPS" : $"Oyunda: {ProcessName(pid)}";
+        if (manual == false) return "Overlay gizlendi. Ctrl+Shift+O ile geri açabilirsin.";
+        return shown ? "Overlay ekranda." : "Oyun bekleniyor. Oyun açılınca overlay kendiliğinden görünür.";
+    }
+
+    bool NeedsPawnIo(HardwareSource.Snapshot snap) => s.CpuTemp && snap.CpuTemp == null && ticks > 2;
+
+    string? Warning(HardwareSource.Snapshot snap) =>
+        fpsError ?? hotkeyError ?? (NeedsPawnIo(snap) ? "CPU sıcaklığı okunamıyor: bunun için PawnIO sürücüsü gerekli." : null);
+
+    /// <summary>Installs the PawnIO driver with winget, then reopens the sensors so CPU temperature appears without a restart.</summary>
+    public void InstallPawnIo(Action<bool> done)
+    {
+        Task.Run(() =>
+        {
+            try
+            {
+                using var p = Process.Start(new ProcessStartInfo("winget",
+                    "install namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements")
+                { UseShellExecute = false, CreateNoWindow = true })!;
+                p.WaitForExit();
+                return p.ExitCode == 0;
+            }
+            catch { return false; } // winget missing
+        }).ContinueWith(t =>
+        {
+            hw!.Dispose();
+            hw = new HardwareSource();
+            if (!t.Result) Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true });
+            done(t.Result);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    string ProcessName(int pid)
+    {
+        if (pid == namePid) return name; // called every tick; avoid reopening the process
+        namePid = pid;
+        try { return name = Process.GetProcessById(pid).ProcessName; }
+        catch { return name = ""; }
+    }
+
+    IEnumerable<(string, string)> Extras() => !s.Advanced ? [] :
+        hw!.Sensors.Where(x => s.AdvancedSensors.Contains(x.Identifier.ToString()))
+                   .Select(x => (x.Name, SensorsWindow.Format(x)));
+
+    void SavePosition()
+    {
+        var r = Native.WindowRect(overlay!.Hwnd);
+        // Dragging is started from the settings window, so no game is in front: measure against the monitor.
+        var area = Native.MonitorOf(overlay.Hwnd, workArea: true);
+        (s.X, s.Y) = Settings.ToFraction(r.Left, r.Top, area, r.Right - r.Left, r.Bottom - r.Top);
+        s.Save();
+    }
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Native.WM_HOTKEY && wParam == HotkeyId) { Toggle(); handled = true; }
+        return IntPtr.Zero;
+    }
+
+    public void Toggle() { manual = !overlay!.IsVisible; Tick(); }
+
+    public void SetDragging(bool on)
+    {
+        dragging = on;
+        overlay!.DragMode = on;
+        Tick();
+    }
+
+    public void ShowMain()
+    {
+        main!.Show();
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        main.Activate();
+        Tick();
+    }
+
+    public void OpenSensors()
+    {
+        if (sensorsWindow != null) { sensorsWindow.Activate(); return; }
+        hw!.Update();
+        sensorsWindow = new SensorsWindow(hw, s) { Owner = main };
+        sensorsWindow.Closed += (_, _) => sensorsWindow = null;
+        sensorsWindow.Show();
+    }
+
+    public void Quit()
+    {
+        Quitting = true;
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (overlay != null) Native.UnregisterHotKey(overlay.Hwnd, HotkeyId);
+        tray?.Dispose();
+        fps.Dispose();
+        hw?.Dispose();
+        mutex?.Dispose();
+        base.OnExit(e);
+    }
+}

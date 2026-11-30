@@ -1,0 +1,71 @@
+using System.Runtime.InteropServices;
+
+namespace FPSMonitor;
+
+public static class Native
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct POINT { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
+
+    public const int WM_HOTKEY = 0x0312;
+    const int GWL_EXSTYLE = -20;
+    const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
+    const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
+    const uint MONITOR_DEFAULTTOPRIMARY = 1, MONITOR_DEFAULTTONEAREST = 2;
+    static readonly IntPtr HWND_TOPMOST = new(-1);
+
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hWnd, int index, int value);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int pid);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    /// <summary>Click-through when true; draggable when false. Never steals focus, never in Alt-Tab.</summary>
+    public static void SetClickThrough(IntPtr hwnd, bool on)
+    {
+        int ex = GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        SetWindowLong(hwnd, GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+    }
+
+    /// <summary>Moves to physical pixel position and re-asserts topmost (games can push us under).</summary>
+    public static void PlaceTopmost(IntPtr hwnd, int x, int y) =>
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+
+    public static RECT WindowRect(IntPtr hwnd) { GetWindowRect(hwnd, out var r); return r; }
+
+    public static RECT MonitorOf(IntPtr hwnd, bool workArea)
+    {
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        GetMonitorInfo(MonitorFromWindow(hwnd, hwnd == IntPtr.Zero ? MONITOR_DEFAULTTOPRIMARY : MONITOR_DEFAULTTONEAREST), ref info);
+        return workArea ? info.rcWork : info.rcMonitor;
+    }
+
+    /// <summary>The window's drawable area (no title bar or borders) in screen pixels: where a windowed game draws.</summary>
+    public static RECT ClientRect(IntPtr hwnd)
+    {
+        GetClientRect(hwnd, out var r);
+        var origin = new POINT();
+        ClientToScreen(hwnd, ref origin);
+        return new RECT { Left = origin.X, Top = origin.Y, Right = origin.X + r.Right, Bottom = origin.Y + r.Bottom };
+    }
+
+    public static (IntPtr Hwnd, int Pid) Foreground()
+    {
+        var hwnd = GetForegroundWindow();
+        GetWindowThreadProcessId(hwnd, out int pid);
+        return (hwnd, pid);
+    }
+}

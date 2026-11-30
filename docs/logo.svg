@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="256" height="256">
+  <title>FPSMonitor</title>
+  <rect width="16" height="16" rx="3.5" fill="#1B1F26"/>
+  <rect x="3" y="3" width="3" height="2" rx="0.5" fill="#8BD448"/>
+  <rect x="7" y="3" width="6" height="2" rx="0.5" fill="#ECEFF3"/>
+  <rect x="3" y="7" width="3" height="2" rx="0.5" fill="#4FC3F7"/>
+  <rect x="7" y="7" width="4" height="2" rx="0.5" fill="#ECEFF3"/>
+  <rect x="3" y="11" width="3" height="2" rx="0.5" fill="#FFD54F"/>
+  <rect x="7" y="11" width="5" height="2" rx="0.5" fill="#ECEFF3"/>
+</svg>

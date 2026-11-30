@@ -1,0 +1,55 @@
+<p align="center"><img src="docs/logo.png" width="96" alt="FPSMonitor logo"></p>
+
+# FPSMonitor
+
+A dead-simple in-game overlay: FPS, CPU and GPU usage/temperature, VRAM and RAM — in the corner you choose.
+Think RivaTuner, without the 200 settings. Works on NVIDIA, AMD and Intel.
+
+**İndir / Download:** [FPSMonitor-Setup (latest release)](../../releases/latest) — Windows 10/11, 64-bit
+
+```
+GPU   97%  71°C
+VRAM  18.2 / 24.0 GB
+CPU   34%  62°C
+RAM   14.1 / 64.0 GB
+FPS   144  6.9 ms
+```
+
+## Kullanım (TR)
+1. [Releases](../../releases/latest) sayfasından `FPSMonitor-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Uygulama yönetici izni ister (FPS ölçümü için gerekli).
+2. Oyunu aç (tam ekran ya da pencereli): overlay kendiliğinden görünür. **Ctrl+Shift+O** ile istediğin an aç/kapa.
+3. Açılan pencereden ayarla (kapatınca tepside çalışmaya devam eder; geri açmak için tepsi simgesine çift tıkla):
+   - **Ekranda nerede dursun?** Küçük ekranda istediğin yere tıkla, hazır köşeleri seç ya da gerçek ekranda sürükle.
+   - **Neler görünsün?** Hangi değerlerin görüneceği.
+   - **Mod**: *Standart* (sade) veya *Gelişmiş* → "Sensörleri seç…" ile çekirdek başına sıcaklık, MHz, Watt, fan, voltaj vb. her sensörü ekleyebilirsin.
+   - **Oyun yokken de göster**: overlay masaüstünde de görünür.
+   - **Windows açılınca arka planda başlat**: bilgisayar açılınca tepside sessizce başlar (UAC sormaz).
+   - **Yazı boyutu**: overlay yazısını büyütüp küçült.
+
+**CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı için PawnIO sürücüsü gerekir. Penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
+
+## Usage (EN)
+Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (click on the mini screen, presets or drag), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+CPU temperature needs the PawnIO driver: press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`.
+
+## Limitations
+- Old **exclusive fullscreen** games (some DX9 titles) may draw over the overlay. Borderless/windowed and most modern fullscreen games work.
+- FPS is captured with Microsoft ETW via PresentMon. Nothing is injected into the game, so the app is anti-cheat safe. PawnIO is a signed kernel driver; very strict anti-cheats may still react to drivers.
+- A game is any app in front that keeps drawing (10+ FPS) and is not a known desktop app (browsers, Discord, Steam, Office, editors...). An unlisted app that animates constantly may be treated as a game.
+- The exe is not code-signed, so Windows SmartScreen may warn on first run ("More info" → "Run anyway").
+
+## Sorun bildirme / Reporting problems
+Pencerede **Hata kaydını aç** butonuna bas ve `error.log` dosyasını gönder (`%APPDATA%\FPSMonitor\error.log`).
+Press **Hata kaydını aç** in the window and send `error.log`.
+
+## Build
+Requires the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isdl.php).
+```
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+Runs the tests, publishes the single-file exe to `publish/` and builds `dist/FPSMonitor-Setup-<version>.exe` (version from `FPSMonitor.csproj`).
+Do not enable `EnableCompressionInSingleFile`: it unpacks every assembly into RAM (measured ~290 MB vs ~160 MB working set).
+Logo: `docs/logo.svg` is the design; `python docs/make_logo.py` renders `icon.ico` and the PNGs.
+
+## License
+MIT. Bundles PresentMon (MIT) and LibreHardwareMonitorLib (MPL-2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
