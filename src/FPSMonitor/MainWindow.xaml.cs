@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,13 +30,38 @@ public partial class MainWindow : Window
         AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(SaveLater));
         AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(SaveLater));
         Screen.SizeChanged += (_, _) => PlacePreview();
-        SetFooter();
-        Lang.Current.Changed += SetFooter;
+        LanguageTexts();
+        Lang.Current.Changed += LanguageTexts;
     }
 
-    bool loaded; // ignore Checked events raised while the constructor sets initial state
+    bool loaded; // ignore Checked/SelectionChanged events raised while code sets the state
 
-    void SetFooter() => FooterText.Text = Lang.Get("Footer", typeof(App).Assembly.GetName().Version!.ToString(3));
+    /// <summary>Texts set from code (not XAML bindings) that must follow a language switch.</summary>
+    void LanguageTexts()
+    {
+        VersionText.Text = Lang.Get("Version", typeof(App).Assembly.GetName().Version!.ToString(3));
+        bool was = loaded;
+        loaded = false; // rebuilding the list must not count as the user picking a colour
+        ColorBox.ItemsSource = OverlayWindow.TextColors.Select(c => Lang.Current["Color_" + c.Code]).ToList();
+        ColorBox.SelectedIndex = Math.Max(0, Array.FindIndex(OverlayWindow.TextColors, c => c.Code == s.TextColor));
+        loaded = was;
+    }
+
+    void Color_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded || ColorBox.SelectedIndex < 0) return;
+        s.TextColor = OverlayWindow.TextColors[ColorBox.SelectedIndex].Code;
+        s.Save();
+        app.Refresh();
+    }
+
+    void Opacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!loaded) return;
+        s.BackgroundOpacity = (int)e.NewValue; // ValueChanged fires before the binding writes the setting
+        s.Save();
+        app.Refresh();
+    }
 
     void Language_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -55,7 +78,8 @@ public partial class MainWindow : Window
     /// <summary>Called every tick by App while the window is open.</summary>
     public void Update(List<(string Label, string Value)> lines, string status, string? warning, bool offerPawnIo)
     {
-        OverlayWindow.Fill(PreviewText, lines);
+        OverlayWindow.Fill(PreviewText, lines, s.TextColor);
+        Preview.Background = OverlayWindow.BackgroundBrush(s.BackgroundOpacity);
         PreviewText.FontSize = s.FontSize * PreviewScale;
         PlacePreview();
         StatusText.Text = status;
@@ -179,13 +203,6 @@ public partial class MainWindow : Window
                : ShowNeverRadio.IsChecked == true ? ShowMode.Never
                : ShowMode.Game;
 
-    void Log_Click(object sender, RoutedEventArgs e)
-    {
-        if (File.Exists(Log.Path))
-            Process.Start("explorer.exe", $"/select,\"{Log.Path}\"");
-        else
-            MessageBox.Show(this, Lang.Current["Msg_NoLog"], "FPSMonitor", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
 
     protected override void OnClosing(CancelEventArgs e)
     {

@@ -127,7 +127,7 @@ public partial class App : Application
         if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), NeedsPawnIo(r0.Snap));
         if (!show) return;
 
-        overlay!.Render(lines, s.FontSize);
+        overlay!.Render(lines, s);
         overlay.Show();
         var area = game ? Native.ClientRect(fg.Hwnd) : Native.MonitorOf(overlay.Hwnd, workArea: true);
         var r = Native.WindowRect(overlay.Hwnd);

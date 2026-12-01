@@ -40,11 +40,20 @@
             </StackPanel>
         </DockPanel>
 
+        <!-- Footer: overlay look (background, text colour) and the version -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
-            <Button DockPanel.Dock="Right" Click="Log_Click" Margin="12,0,0,0"
-                    Content="{Binding [Btn_OpenLog], Source={x:Static local:Lang.Current}}"
-                    ToolTip="{Binding [Tip_OpenLog], Source={x:Static local:Lang.Current}}" />
-            <TextBlock x:Name="FooterText" VerticalAlignment="Center" Opacity="0.6" TextWrapping="Wrap" />
+            <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Opacity="0.6" Margin="12,0,0,0" />
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding [Opt_Background], Source={x:Static local:Lang.Current}}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Slider x:Name="OpacitySlider" Width="140" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                        VerticalAlignment="Center" Value="{Binding BackgroundOpacity}" ValueChanged="Opacity_Changed"
+                        AutomationProperties.Name="{Binding [Opt_Background], Source={x:Static local:Lang.Current}}" />
+                <TextBlock Width="42" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,0"
+                           Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:0}%}" />
+                <TextBlock Text="{Binding [Opt_Color], Source={x:Static local:Lang.Current}}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox x:Name="ColorBox" MinWidth="120" VerticalAlignment="Center" SelectionChanged="Color_Changed"
+                          AutomationProperties.Name="{Binding [Opt_Color], Source={x:Static local:Lang.Current}}" />
+            </WrapPanel>
         </DockPanel>
 
         <Grid>
@@ -66,7 +75,7 @@
                                 MouseLeftButtonDown="Screen_Down" MouseMove="Screen_Move" MouseLeftButtonUp="Screen_Up"
                                 LostMouseCapture="Screen_LostCapture"
                                 AutomationProperties.Name="{Binding [Pos_Title], Source={x:Static local:Lang.Current}}">
-                            <Border x:Name="Preview" Background="#B4101010" CornerRadius="3" Padding="5,3"
+                            <Border x:Name="Preview" CornerRadius="3" Padding="5,3"
                                     BorderThickness="1" BorderBrush="Transparent">
                                 <TextBlock x:Name="PreviewText" FontFamily="Consolas" FontSize="9" Foreground="White" />
                             </Border>

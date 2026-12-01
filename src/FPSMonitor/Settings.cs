@@ -20,6 +20,10 @@ public class Settings
     /// <summary>UI language code (en, tr, ...); null = follow the Windows display language.</summary>
     public string? Language { get; set; }
     public double FontSize { get; set; } = 15;
+    /// <summary>Overlay panel opacity in percent.</summary>
+    public int BackgroundOpacity { get; set; } = 70;
+    /// <summary>One of OverlayWindow.TextColors codes.</summary>
+    public string TextColor { get; set; } = "colorful";
     public bool Advanced { get; set; }
     public List<string> AdvancedSensors { get; set; } = [];
     /// <summary>Position as a fraction (0..1) of the free space on the monitor: 0,0 = top-left, 1,1 = bottom-right.</summary>

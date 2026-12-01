@@ -236,6 +236,13 @@ public class LangTests
     }
 
     [Fact]
+    public void Every_text_color_choice_has_a_translated_name()
+    {
+        foreach (var (code, _) in OverlayWindow.TextColors)
+            Assert.True(Lang.Text.ContainsKey("Color_" + code), code);
+    }
+
+    [Fact]
     public void Detects_windows_language_and_falls_back_to_english()
     {
         Assert.Equal("tr", Lang.Detect(new System.Globalization.CultureInfo("tr-TR")));
@@ -284,6 +291,20 @@ public class AutostartTests
         Assert.Equal("--tray", doc.Descendants(ns + "Arguments").Single().Value);
         Assert.Equal("PT0S", doc.Descendants(ns + "ExecutionTimeLimit").Single().Value);
         Assert.Equal("false", doc.Descendants(ns + "DisallowStartIfOnBatteries").Single().Value);
+    }
+}
+
+public class OverlayLookTests
+{
+    [Fact]
+    public void Background_opacity_percent_maps_to_alpha_and_is_clamped()
+    {
+        byte A(int p) => ((System.Windows.Media.SolidColorBrush)OverlayWindow.BackgroundBrush(p)).Color.A;
+        Assert.Equal(0, A(0));
+        Assert.Equal(178, A(70));  // default, close to the old fixed #B4 (180) panel
+        Assert.Equal(255, A(100));
+        Assert.Equal(255, A(150));
+        Assert.Equal(0, A(-5));
     }
 }
 

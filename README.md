@@ -27,11 +27,12 @@ FPS   144  6.9 ms
    - **Ne zaman görünsün?** *Oyun açıkken* (varsayılan), *Hep göster* ya da *Gösterme*; aynı anda yalnızca biri seçili olabilir.
    - **Windows açılınca arka planda başlat**: bilgisayar açılınca tepside sessizce başlar (UAC sormaz).
    - **Yazı boyutu**: overlay yazısını büyütüp küçült.
+   - **Arka plan** ve **Yazı rengi** (alt satır): overlay'in arka plan saydamlığını (%0-100) ve rengini seç (Renkli, Beyaz, Sarı, Yeşil, Camgöbeği, Kırmızı).
 
 **CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulum sırasında internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
 CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
 
 ## Limitations
@@ -41,10 +42,14 @@ CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs 
 - The exe is not code-signed, so Windows SmartScreen may warn on first run ("More info" → "Run anyway").
 
 ## Sorun bildirme / Reporting problems
-Pencerede **Hata kaydını aç** butonuna bas ve `error.log` dosyasını gönder (`%APPDATA%\FPSMonitor\error.log`).
-Press **Hata kaydını aç** in the window and send `error.log`.
+Bir hata olursa ayrıntılar `%APPDATA%\FPSMonitor\error.log` dosyasına yazılır; bu dosyayı gönder (Win+R → `%APPDATA%\FPSMonitor`).
+Errors are written to `%APPDATA%\FPSMonitor\error.log`; send that file.
 
 ## Sürüm notları / Changelog
+
+### 1.4.0
+- Yeni görünüm ayarları: **Arka plan** saydamlığı (%0-100) ve **Yazı rengi** (Renkli, Beyaz, Sarı, Yeşil, Camgöbeği, Kırmızı). Overlay'e ve önizlemeye anında yansır.
+- Alt satır sadeleşti: açıklama yazısı ve Hata kaydını aç butonu kaldırıldı, sağda yalnızca sürüm numarası duruyor. Hata kaydı yine `%APPDATA%\FPSMonitor\error.log` dosyasına yazılıyor.
 
 ### 1.3.0
 - Dil seçimi: English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 中文, 日本語. Sağ üstteki listeden seçilir; ilk açılışta Windows'un dili kullanılır.

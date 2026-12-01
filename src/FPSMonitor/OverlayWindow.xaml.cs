@@ -25,23 +25,40 @@ public partial class OverlayWindow : Window
         Native.SetClickThrough(Hwnd); // never takes clicks; position is set in the settings window
     }
 
-    public void Render(List<(string Label, string Value)> lines, double fontSize)
+    public void Render(List<(string Label, string Value)> lines, Settings s)
     {
-        Text.FontSize = fontSize;
-        Fill(Text, lines);
+        Text.FontSize = s.FontSize;
+        Frame.Background = BackgroundBrush(s.BackgroundOpacity);
+        Fill(Text, lines, s.TextColor);
         UpdateLayout(); // resize now so placement uses the new size
     }
 
-    /// <summary>Writes the overlay lines with coloured labels; shared with the settings window preview.</summary>
-    public static void Fill(TextBlock text, List<(string Label, string Value)> lines)
+    /// <summary>Text colour choices: "colorful" keeps per-metric label colours, the others colour the whole overlay.</summary>
+    public static readonly (string Code, string Hex)[] TextColors =
+    [
+        ("colorful", ""), ("white", "#FFFFFF"), ("yellow", "#FFD54F"), ("green", "#8BD448"), ("cyan", "#4FC3F7"), ("red", "#FF6B6B"),
+    ];
+
+    /// <summary>Near-black panel behind the text; 0 % = invisible, 100 % = solid.</summary>
+    public static Brush BackgroundBrush(int opacityPercent)
     {
+        var b = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Math.Clamp(opacityPercent, 0, 100) * 2.55), 16, 16, 16));
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>Writes the overlay lines with coloured labels; shared with the settings window preview.</summary>
+    public static void Fill(TextBlock text, List<(string Label, string Value)> lines, string colorCode)
+    {
+        var hex = TextColors.FirstOrDefault(c => c.Code == colorCode).Hex;
+        Brush? single = string.IsNullOrEmpty(hex) ? null : Brush(hex);
         int width = lines.Count == 0 ? 0 : lines.Max(l => l.Label.Length) + 2;
         text.Inlines.Clear();
         foreach (var (label, value) in lines)
         {
             if (text.Inlines.Count > 0) text.Inlines.Add(new LineBreak());
-            text.Inlines.Add(new Run(label.PadRight(width)) { Foreground = LabelColors.GetValueOrDefault(label, ExtraColor) });
-            text.Inlines.Add(new Run(value));
+            text.Inlines.Add(new Run(label.PadRight(width)) { Foreground = single ?? LabelColors.GetValueOrDefault(label, ExtraColor) });
+            text.Inlines.Add(new Run(value) { Foreground = single ?? Brushes.White });
         }
     }
 
