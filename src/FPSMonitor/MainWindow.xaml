@@ -151,13 +151,24 @@
                     <TextBlock x:Name="SensorCount" Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <TextBlock Text="{Binding [FontSize], Source={x:Static local:Lang.Current}}" Margin="0,10,0,0" />
-                <DockPanel>
+                <!-- Label beside the slider, not above it: keeps the window under 720 px with the hotkey row -->
+                <DockPanel Margin="0,10,0,0">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding [FontSize], Source={x:Static local:Lang.Current}}"
+                               VerticalAlignment="Center" Margin="0,0,8,0" />
                     <TextBlock DockPanel.Dock="Right" Width="30" TextAlignment="Right" VerticalAlignment="Center"
                                Text="{Binding Value, ElementName=SizeSlider, StringFormat={}{0:0}}" />
                     <Slider x:Name="SizeSlider" Minimum="10" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True"
                             Value="{Binding FontSize}" ValueChanged="Size_Changed"
                             AutomationProperties.Name="{Binding [FontSize], Source={x:Static local:Lang.Current}}" />
+                </DockPanel>
+                <!-- Click, then press the new combination; it is caught here instead of typed -->
+                <DockPanel Margin="0,8,0,0">
+                    <TextBox x:Name="HotkeyBox" DockPanel.Dock="Right" MinWidth="150" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                             Cursor="Hand" TextAlignment="Center" VerticalAlignment="Center" Margin="8,0,0,0" IsUndoEnabled="False"
+                             PreviewKeyDown="Hotkey_KeyDown" GotKeyboardFocus="Hotkey_Focus" LostKeyboardFocus="Hotkey_Blur"
+                             ToolTip="{Binding [Tip_Hotkey], Source={x:Static local:Lang.Current}}"
+                             AutomationProperties.Name="{Binding [Opt_Hotkey], Source={x:Static local:Lang.Current}}" />
+                    <TextBlock Text="{Binding [Opt_Hotkey], Source={x:Static local:Lang.Current}}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </StackPanel>
         </Grid>

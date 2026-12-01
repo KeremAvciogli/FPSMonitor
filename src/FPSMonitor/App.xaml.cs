@@ -9,7 +9,7 @@ namespace FPSMonitor;
 public partial class App : Application
 {
     const int HotkeyId = 1;
-    const uint MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_NOREPEAT = 0x4000, VK_O = 0x4F;
+    const uint MOD_NOREPEAT = 0x4000;
     const string InstanceName = "FPSMonitor.SingleInstance";
 
     Mutex? mutex;
@@ -21,7 +21,8 @@ public partial class App : Application
     WinForms.NotifyIcon? tray;
     SensorsWindow? sensorsWindow;
     string? fpsError;   // exception text; shown translated through Warn_FpsFailed
-    bool hotkeyBusy;
+    string? busyHotkey; // a hotkey that could not be registered, shown in the warning
+    Action? menuTexts;
     bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
     bool lastGame, errorShown;
     int gamePid, namePid = -1;
@@ -58,6 +59,7 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Error((Exception)ex.ExceptionObject, "crash");
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
         s = Settings.Load();
+        s.Hotkey = s.GetHotkey().ToString(); // a broken value in the file becomes the default
         Lang.Current.Set(s.Language ?? Lang.Detect());
         hw = new HardwareSource();
         new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();
@@ -72,8 +74,9 @@ public partial class App : Application
         menu.Items.Add(new WinForms.ToolStripSeparator());
         var exit = menu.Items.Add("", null, (_, _) => Quit());
         void MenuTexts() =>
-            (open.Text, toggle.Text, exit.Text) = (Lang.Current["Tray_Open"], Lang.Current["Tray_Toggle"], Lang.Current["Tray_Exit"]);
+            (open.Text, toggle.Text, exit.Text) = (Lang.Current["Tray_Open"], Lang.Get("Tray_Toggle", s.Hotkey), Lang.Current["Tray_Exit"]);
         MenuTexts();
+        menuTexts = MenuTexts;
         Lang.Current.Changed += MenuTexts;
         tray = new WinForms.NotifyIcon
         {
@@ -89,8 +92,7 @@ public partial class App : Application
         catch (Exception ex) { fpsError = ex.Message; Log.Error(ex, "PresentMon"); }
 
         HwndSource.FromHwnd(overlay.Hwnd).AddHook(WndProc);
-        if (!Native.RegisterHotKey(overlay.Hwnd, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_O))
-            hotkeyBusy = true;
+        if (!RegisterHotkey(s.GetHotkey())) busyHotkey = s.Hotkey;
 
         new Thread(() => { while (showSignal.WaitOne()) Dispatcher.BeginInvoke(ShowMain); }) { IsBackground = true }.Start();
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick(), Dispatcher).Start();
@@ -165,7 +167,7 @@ public partial class App : Application
     string Status(bool game, int pid, (double Fps, double Ms)? f, bool shown)
     {
         if (game) return f is { } v ? Lang.Get("Status_InGame", ProcessName(pid), v.Fps.ToString("0")) : Lang.Get("Status_InGameNoFps", ProcessName(pid));
-        if (manual == false) return Lang.Current["Status_Hidden"];
+        if (manual == false) return Lang.Get("Status_Hidden", s.Hotkey);
         if (shown) return Lang.Current["Status_Shown"];
         return Lang.Current[s.Show == ShowMode.Never ? "Status_Off" : "Status_Waiting"];
     }
@@ -174,7 +176,7 @@ public partial class App : Application
 
     string? Warning(HardwareSource.Snapshot snap) =>
         fpsError != null ? Lang.Get("Warn_FpsFailed", fpsError)
-        : hotkeyBusy ? Lang.Current["Warn_Hotkey"]
+        : busyHotkey != null ? Lang.Get("Warn_Hotkey", busyHotkey)
         : NeedsPawnIo(snap) ? Lang.Current["Warn_PawnIo"]
         : null;
 
@@ -221,6 +223,29 @@ public partial class App : Application
     {
         if (msg == Native.WM_HOTKEY && wParam == HotkeyId) { Toggle(); handled = true; }
         return IntPtr.Zero;
+    }
+
+    bool RegisterHotkey(Shortcut k) => Native.RegisterHotKey(overlay!.Hwnd, HotkeyId, k.Win32Mods | MOD_NOREPEAT, k.Vk);
+
+    /// <summary>Swaps the global hotkey. If the new one is taken, warns with its name and keeps the old one.</summary>
+    public void SetHotkey(Shortcut k)
+    {
+        var old = s.GetHotkey();
+        if (k == old && busyHotkey == null) return;
+        Native.UnregisterHotKey(overlay!.Hwnd, HotkeyId);
+        if (RegisterHotkey(k))
+        {
+            s.Hotkey = k.ToString();
+            s.Save();
+            busyHotkey = null;
+        }
+        else
+        {
+            busyHotkey = k.ToString();
+            RegisterHotkey(old);
+        }
+        menuTexts?.Invoke();
+        Tick();
     }
 
     public void Toggle() { manual = !overlay!.IsVisible; Tick(); }

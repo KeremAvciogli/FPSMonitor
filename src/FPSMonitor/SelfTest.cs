@@ -21,7 +21,7 @@ public static class SelfTest
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "selftest.txt");
 
     const string Session = "FPSMonitorSelfTest"; // never the app's own ETW session
-    const uint Mods = 0x2 | 0x4 | 0x4000, VK_O = 0x4F; // Ctrl+Shift+O, same as App
+    const uint MOD_NOREPEAT = 0x4000; // same flags as App
 
     /// <returns>Number of failed checks (process exit code).</returns>
     public static int Run(string? reportPath = null, int presentMonSeconds = 5)
@@ -39,7 +39,8 @@ public static class SelfTest
 
         Do("Ayar dosyası", CheckSettings);
         Do("PresentMon", () => CheckPresentMon(admin, presentMonSeconds));
-        Do("Kısayol (Ctrl+Shift+O)", () => CheckHotkey(appRunning));
+        var hotkey = Settings.Load().GetHotkey(); // the one the app would register
+        Do($"Kısayol ({hotkey})", () => CheckHotkey(hotkey, appRunning));
         Do("Zamanlanmış görev XML", CheckTaskXml);
         checks.AddRange(CheckSensors(admin));
 
@@ -86,12 +87,12 @@ public static class SelfTest
         return new(name, Result.Pass, $"çıktı geldi, {fps.FrameRows} kare satırı okundu");
     }
 
-    static Check CheckHotkey(bool appRunning)
+    static Check CheckHotkey(Shortcut hotkey, bool appRunning)
     {
-        const string name = "Kısayol (Ctrl+Shift+O)";
+        string name = $"Kısayol ({hotkey})";
         if (appRunning) return new(name, Result.Skip, "FPSMonitor çalışıyor, kısayol onda");
         const int id = 0x5E1F;
-        if (!Native.RegisterHotKey(IntPtr.Zero, id, Mods, VK_O)) return new(name, Result.Fail, "başka bir uygulama kullanıyor");
+        if (!Native.RegisterHotKey(IntPtr.Zero, id, hotkey.Win32Mods | MOD_NOREPEAT, hotkey.Vk)) return new(name, Result.Fail, "başka bir uygulama kullanıyor");
         Native.UnregisterHotKey(IntPtr.Zero, id);
         return new(name, Result.Pass, "kaydedilebiliyor");
     }

@@ -29,6 +29,11 @@ public class Settings
     /// <summary>Position as a fraction (0..1) of the free space on the monitor: 0,0 = top-left, 1,1 = bottom-right.</summary>
     public double X { get; set; }
     public double Y { get; set; }
+    /// <summary>Show/hide hotkey in Shortcut text form; files from older versions get the default.</summary>
+    public string Hotkey { get; set; } = Shortcut.Default.ToString();
+
+    /// <summary>The hotkey to register; a broken value falls back to the default.</summary>
+    public Shortcut GetHotkey() => Shortcut.Parse(Hotkey) ?? Shortcut.Default;
 
     public static readonly string DefaultPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "settings.json");

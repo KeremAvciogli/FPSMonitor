@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.IO;
 using FPSMonitor;
 using LibreHardwareMonitor.Hardware;
@@ -61,6 +62,46 @@ public class SettingsTests
         Assert.Equal(0.3, s.X);
         Assert.Equal(ShowMode.Never, s.Show);
         Assert.Equal(new[] { "/gpu-nvidia/0/fan/1" }, s.AdvancedSensors);
+        File.Delete(path);
+    }
+}
+
+public class ShortcutTests
+{
+    [Fact]
+    public void Formats_as_text_in_a_fixed_modifier_order()
+    {
+        Assert.Equal("Ctrl+Shift+O", Shortcut.Default.ToString());
+        Assert.Equal("Ctrl+Alt+Shift+Win+F1", new Shortcut(ModifierKeys.Windows | ModifierKeys.Shift | ModifierKeys.Alt | ModifierKeys.Control, Key.F1).ToString());
+        Assert.Equal("Alt+5", new Shortcut(ModifierKeys.Alt, Key.D5).ToString()); // not "D5"
+        Assert.Equal((0x2u | 0x4u, 0x4Fu), (Shortcut.Default.Win32Mods, Shortcut.Default.Vk)); // what RegisterHotKey gets
+    }
+
+    [Fact]
+    public void Parses_text_and_rejects_hotkeys_without_a_modifier()
+    {
+        Assert.Equal(Shortcut.Default, Shortcut.Parse("ctrl + shift + o"));
+        Assert.Equal(new Shortcut(ModifierKeys.Alt, Key.D5), Shortcut.Parse("Alt+5"));
+        var k = new Shortcut(ModifierKeys.Control | ModifierKeys.Windows, Key.F12);
+        Assert.Equal(k, Shortcut.Parse(k.ToString()));
+        foreach (var bad in new[] { null, "", "O", "F1", "Ctrl", "Ctrl+Shift", "Ctrl+LeftShift", "Hyper+O", "Ctrl+Nope", "Ctrl+79" })
+            Assert.Null(Shortcut.Parse(bad));
+        Assert.False(new Shortcut(ModifierKeys.None, Key.O).IsValid);
+        Assert.False(new Shortcut(ModifierKeys.Control, Key.LeftCtrl).IsValid); // only Ctrl held down so far
+    }
+
+    [Fact]
+    public void Settings_hotkey_defaults_for_old_files_and_roundtrips()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        File.WriteAllText(path, """{ "Fps": false }"""); // written by a version without the hotkey setting
+        Assert.Equal(Shortcut.Default, Settings.Load(path).GetHotkey());
+
+        new Settings { Hotkey = "Ctrl+Alt+F9" }.Save(path);
+        Assert.Equal(new Shortcut(ModifierKeys.Control | ModifierKeys.Alt, Key.F9), Settings.Load(path).GetHotkey());
+
+        File.WriteAllText(path, """{ "Hotkey": "garbage" }""");
+        Assert.Equal(Shortcut.Default, Settings.Load(path).GetHotkey());
         File.Delete(path);
     }
 }

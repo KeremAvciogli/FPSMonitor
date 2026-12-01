@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         (s.Advanced ? AdvancedRadio : StandardRadio).IsChecked = true;
         (s.Show switch { ShowMode.Always => ShowAlwaysRadio, ShowMode.Never => ShowNeverRadio, _ => ShowGameRadio }).IsChecked = true;
         AutostartBox.IsChecked = autostart;
+        HotkeyBox.Text = s.Hotkey;
         LanguageBox.ItemsSource = Lang.Languages.Select(l => l.Name).ToList();
         LanguageBox.SelectedIndex = Lang.Current.Index;
         loaded = true;
@@ -194,6 +195,22 @@ public partial class MainWindow : Window
     {
         s.Advanced = AdvancedRadio.IsChecked == true;
         AdvancedPanel.Visibility = s.Advanced ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Hotkey_Focus(object sender, KeyboardFocusChangedEventArgs e) => HotkeyBox.Text = "…";
+
+    void Hotkey_Blur(object sender, KeyboardFocusChangedEventArgs e) => HotkeyBox.Text = s.Hotkey;
+
+    /// <summary>Catches the pressed combination: waits while only modifiers are down, Esc cancels.</summary>
+    void Hotkey_KeyDown(object sender, KeyEventArgs e)
+    {
+        e.Handled = true; // nothing reaches the text box, Tab included
+        var key = e.Key == Key.System ? e.SystemKey : e.Key; // Alt+X arrives as Key.System
+        if (key == Key.Escape) { Keyboard.ClearFocus(); return; }
+        var k = new Shortcut(Keyboard.Modifiers, key);
+        if (!k.IsValid) return; // a modifier alone or a bare key: keep waiting
+        app.SetHotkey(k);
+        Keyboard.ClearFocus(); // shows the hotkey now in use (the old one if the new one was taken)
     }
 
     void Sensors_Click(object sender, RoutedEventArgs e) => app.OpenSensors();
