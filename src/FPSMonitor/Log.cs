@@ -22,3 +22,11 @@ public static class Log
         catch { } // logging must never crash the app
     }
 }
+
+/// <summary>Remembers errors already shown to the user, so one that repeats every tick is reported once per session.</summary>
+public sealed class ErrorNotifier
+{
+    readonly HashSet<string> seen = [];
+
+    public bool IsNew(Exception ex) => seen.Add(ex.GetType().FullName + ": " + ex.Message);
+}

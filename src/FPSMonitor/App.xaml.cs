@@ -24,7 +24,8 @@ public partial class App : Application
     string? busyHotkey; // a hotkey that could not be registered, shown in the warning
     Action? menuTexts;
     bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
-    bool lastGame, errorShown;
+    bool lastGame;
+    readonly ErrorNotifier errors = new();
     int gamePid, namePid = -1;
     string name = "";
 
@@ -50,16 +51,16 @@ public partial class App : Application
         {
             ex.Handled = true; // keep running; one bad tick should not kill the overlay
             Log.Error(ex.Exception, "UI");
-            if (errorShown) return; // the 500 ms timer would otherwise stack dialogs
-            errorShown = true;
-            MessageBox.Show($"{ex.Exception.Message}\n\n{Lang.Current["Err_Saved"]}\n{Log.Path}", Lang.Current["Err_Title"],
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            errorShown = false;
+            // No modal dialog: it would steal focus from the game and reappear every tick.
+            if (tray == null || !errors.IsNew(ex.Exception)) return;
+            var msg = ex.Exception.Message;
+            if (msg.Length > 120) msg = msg[..120] + "…"; // balloon text is limited to 255 characters
+            tray.ShowBalloonTip(10000, Lang.Current["Err_Title"], $"{msg}\n{Lang.Current["Err_Saved"]} {Log.Path}",
+                WinForms.ToolTipIcon.Warning);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Error((Exception)ex.ExceptionObject, "crash");
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
         s = Settings.Load();
-        s.Hotkey = s.GetHotkey().ToString(); // a broken value in the file becomes the default
         Lang.Current.Set(s.Language ?? Lang.Detect());
         hw = new HardwareSource();
         new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();

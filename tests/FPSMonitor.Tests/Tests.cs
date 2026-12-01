@@ -49,6 +49,43 @@ public class SettingsTests
         Assert.True(s.Fps);
         Assert.False(s.Advanced);
         Assert.Equal(ShowMode.Game, s.Show); // default: only while a game runs
+        Assert.Equal("{ not json", File.ReadAllText(path + ".bak")); // user's file kept before defaults overwrite it
+        File.Delete(path);
+        File.Delete(path + ".bak");
+    }
+
+    [Fact]
+    public void Missing_file_gives_defaults_without_backup()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        Assert.Equal(15, Settings.Load(path).FontSize);
+        Assert.False(File.Exists(path + ".bak"));
+    }
+
+    [Fact]
+    public void Out_of_range_and_unknown_values_are_fixed_on_load()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        File.WriteAllText(path, """
+            { "FontSize": 99, "BackgroundOpacity": -5, "X": 3.5, "Y": -1, "TextColor": "pink",
+              "Language": "xx", "Show": 7, "AdvancedSensors": null, "Hotkey": "garbage", "Ram": false }
+            """);
+        var s = Settings.Load(path);
+        Assert.Equal(32, s.FontSize);
+        Assert.Equal(0, s.BackgroundOpacity);
+        Assert.Equal((1.0, 0.0), (s.X, s.Y));
+        Assert.Equal("colorful", s.TextColor);
+        Assert.Null(s.Language);
+        Assert.Equal(ShowMode.Game, s.Show);
+        Assert.Empty(s.AdvancedSensors);
+        Assert.Equal(Shortcut.Default.ToString(), s.Hotkey);
+        Assert.False(s.Ram); // valid values are kept
+        Assert.False(File.Exists(path + ".bak")); // readable file: nothing to back up
+
+        File.WriteAllText(path, """{ "FontSize": 2, "BackgroundOpacity": 250, "TextColor": "cyan", "Language": "tr", "Show": 1 }""");
+        s = Settings.Load(path);
+        Assert.Equal((10.0, 100), (s.FontSize, s.BackgroundOpacity));
+        Assert.Equal(("cyan", "tr", ShowMode.Always), (s.TextColor, s.Language, s.Show));
         File.Delete(path);
     }
 
@@ -318,6 +355,16 @@ public class LogTests
             Assert.Contains(nameof(Error_appends_exception_with_stack_and_never_throws), text); // stack trace kept
         }
         File.Delete(Log.Path);
+    }
+
+    [Fact]
+    public void Same_error_is_reported_once_per_session()
+    {
+        var n = new ErrorNotifier();
+        Assert.True(n.IsNew(new InvalidOperationException("boom")));
+        Assert.False(n.IsNew(new InvalidOperationException("boom"))); // repeats every tick: no second balloon
+        Assert.True(n.IsNew(new InvalidOperationException("other")));
+        Assert.True(n.IsNew(new ArgumentException("boom")));
     }
 }
 

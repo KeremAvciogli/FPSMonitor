@@ -40,8 +40,33 @@ public class Settings
 
     public static Settings Load(string? path = null)
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(path ?? DefaultPath)) ?? new(); }
-        catch { return new(); } // missing or broken file: start with defaults
+        path ??= DefaultPath;
+        string json;
+        try { json = File.ReadAllText(path); }
+        catch { return new(); } // missing or unreadable file: start with defaults
+        try { return (JsonSerializer.Deserialize<Settings>(json) ?? new()).Normalize(); }
+        catch (JsonException)
+        {
+            // Broken file: keep a copy for the user before the next save overwrites it.
+            try { File.Copy(path, path + ".bak", overwrite: true); } catch { }
+            return new();
+        }
+    }
+
+    /// <summary>Clamps numbers into their ranges and resets unknown values (hand-edited or old files) to the defaults.</summary>
+    public Settings Normalize()
+    {
+        var d = new Settings();
+        FontSize = double.IsFinite(FontSize) ? Math.Clamp(FontSize, 10, 32) : d.FontSize;
+        BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 100);
+        X = double.IsFinite(X) ? Math.Clamp(X, 0, 1) : d.X;
+        Y = double.IsFinite(Y) ? Math.Clamp(Y, 0, 1) : d.Y;
+        if (!OverlayWindow.TextColors.Any(c => c.Code == TextColor)) TextColor = d.TextColor;
+        if (Language != null && !Lang.Languages.Any(l => l.Code == Language)) Language = null;
+        if (!Enum.IsDefined(Show)) Show = d.Show;
+        AdvancedSensors ??= [];
+        Hotkey = GetHotkey().ToString(); // a broken value becomes the default
+        return this;
     }
 
     public void Save(string? path = null)
