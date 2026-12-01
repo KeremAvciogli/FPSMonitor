@@ -46,10 +46,13 @@ public static class PawnIo
     /// <summary>winget's APPINSTALLER_CLI_ERROR_INSTALL_REBOOT_REQUIRED_TO_FINISH: installed, active after a restart.</summary>
     public const int RebootRequiredToFinish = unchecked((int)0x8A150109);
 
+    /// <summary>winget's APPINSTALLER_CLI_ERROR_INSTALL_REBOOT_INITIATED: installed, the installer restarts the PC to finish.</summary>
+    public const int RebootInitiated = unchecked((int)0x8A15010B);
+
     public static PawnIoResult Result(int wingetExitCode) => wingetExitCode switch
     {
         0 => PawnIoResult.Ok,
-        RebootRequiredToFinish => PawnIoResult.RestartNeeded,
+        RebootRequiredToFinish or RebootInitiated => PawnIoResult.RestartNeeded,
         _ => PawnIoResult.Failed,
     };
 

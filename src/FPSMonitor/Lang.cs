@@ -145,6 +145,17 @@ public sealed class Lang : INotifyPropertyChanged
             "PawnIO обновлён. Изменения вступят в силу после перезагрузки.",
             "PawnIO 已更新。重启后生效。",
             "PawnIO を更新しました。再起動後に有効になります。"],
+        ["Msg_PawnIoInstallRestart"] = [
+            "PawnIO was installed. It takes effect after a restart.",
+            "PawnIO kuruldu. Yeniden başlatınca etkinleşir.",
+            "PawnIO wurde installiert. Wirksam nach einem Neustart.",
+            "PawnIO se instaló. Se aplicará al reiniciar.",
+            "PawnIO a été installé. Effectif après un redémarrage.",
+            "PawnIO è stato installato. Sarà attivo dopo il riavvio.",
+            "O PawnIO foi instalado. Entra em vigor após reiniciar.",
+            "PawnIO установлен. Изменения вступят в силу после перезагрузки.",
+            "PawnIO 已安装。重启后生效。",
+            "PawnIO をインストールしました。再起動後に有効になります。"],
         ["Msg_PawnIoFailed"] = [
             "PawnIO could not be installed. Its download page is opening in your browser.",
             "PawnIO kurulamadı. Kurulum sayfası tarayıcıda açılıyor.",

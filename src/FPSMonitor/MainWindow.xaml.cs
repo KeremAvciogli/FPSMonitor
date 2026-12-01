@@ -133,7 +133,7 @@ public partial class MainWindow : Window
             BindPawnIoButton();
             if (r == PawnIoResult.Failed) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoUpdateFailed" : "Msg_PawnIoFailed"], "FPSMonitor",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
-            else if (r == PawnIoResult.RestartNeeded) MessageBox.Show(this, Lang.Current["Msg_PawnIoRestart"], "FPSMonitor",
+            else if (r == PawnIoResult.RestartNeeded) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoRestart" : "Msg_PawnIoInstallRestart"], "FPSMonitor",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         });
     }

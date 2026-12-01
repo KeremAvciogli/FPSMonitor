@@ -153,7 +153,7 @@ public partial class App : Application
                 {
                     lock (hwLock)
                     {
-                        if (hw != null) // null while a PawnIO update runs, and after exit
+                        if (hw != null) // null while a PawnIO update runs, if reopening failed, and after exit
                         {
                             hw.Update(latest?.Snap.GpuId, s.Advanced ? s.AdvancedSensors : []);
                             latest = new Readings(hw.Read(), Extras());
@@ -197,17 +197,12 @@ public partial class App : Application
     public void InstallPawnIo(bool update, Action<PawnIoResult> done)
     {
         Task.Run(() => update
-            ? PawnIo.Update(() => SetHardware(null), () => Winget("upgrade"), () => SetHardware(new HardwareSource()))
-            : Winget("install") == 0 ? PawnIoResult.Ok : PawnIoResult.Failed
+            ? PawnIo.Update(() => SetHardware(null), () => Winget("upgrade"), () => SetHardware(OpenHardware()))
+            : PawnIo.Result(Winget("install"))
         ).ContinueWith(t =>
         {
             pawnIo = PawnIo.Current().State;
-            if (!update)
-                lock (hwLock)
-                {
-                    hw!.Dispose();
-                    hw = new HardwareSource();
-                }
+            if (!update) SetHardware(OpenHardware());
             if (t.Result == PawnIoResult.Failed) Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true });
             done(t.Result);
         }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -224,6 +219,14 @@ public partial class App : Application
             return p.ExitCode;
         }
         catch { return -1; } // winget missing
+    }
+
+    /// <summary>Reopens the sensors after winget; null (sensors stay empty, error in error.log) instead of throwing,
+    /// so the PawnIO button is always enabled again.</summary>
+    static HardwareSource? OpenHardware()
+    {
+        try { return new HardwareSource(); }
+        catch (Exception ex) { Log.Error(ex, "Sensors"); return null; }
     }
 
     /// <summary>Swaps the sensor source; sensors show empty until the next read (or while it is null).</summary>

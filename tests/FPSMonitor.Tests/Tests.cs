@@ -552,6 +552,7 @@ public class PawnIoTests
     [Theory]
     [InlineData(0, PawnIoResult.Ok)]
     [InlineData(-1978334967, PawnIoResult.RestartNeeded)] // 0x8A150109 INSTALL_REBOOT_REQUIRED_TO_FINISH
+    [InlineData(-1978334965, PawnIoResult.RestartNeeded)] // 0x8A15010B INSTALL_REBOOT_INITIATED: the PC restarts to finish
     [InlineData(-1978334966, PawnIoResult.Failed)]        // 0x8A15010A INSTALL_REBOOT_REQUIRED_FOR_INSTALL: nothing installed
     [InlineData(1, PawnIoResult.Failed)]
     [InlineData(-1, PawnIoResult.Failed)]                 // winget missing
