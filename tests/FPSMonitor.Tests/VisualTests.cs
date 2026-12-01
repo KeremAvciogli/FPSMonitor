@@ -82,19 +82,22 @@ public class VisualTests
     static List<(string, string)> SampleLines(Settings s) => OverlayWindow.Lines(s,
         new HardwareSource.Snapshot(34, 62, 97, 71, 18.2f, 24, 14.1f, 63.7f), (144.4, 6.9), [("CPU Core #1", "65°C")]);
 
-    [Theory, MemberData(nameof(Languages))]
-    public void MainWindow_fits_768p_and_no_text_is_cut(string lang)
+    public static IEnumerable<object[]> PawnIoOffers => Lang.Languages.SelectMany(l =>
+        new[] { new object[] { l.Code, PawnIoState.NotInstalled }, [l.Code, PawnIoState.Outdated] });
+
+    [Theory, MemberData(nameof(PawnIoOffers))]
+    public void MainWindow_fits_768p_and_no_text_is_cut(string lang, PawnIoState offer)
     {
         var (size, problems) = Ui.Run(() =>
         {
             Lang.Current.Set(lang);
-            // Worst case for height: Advanced mode panel and the PawnIO warning with its button are both visible.
+            // Worst case for height: Advanced mode panel and a PawnIO warning (install or update) with its button are both visible.
             var s = new Settings { Advanced = true };
             var w = new MainWindow(s, (App)Application.Current, autostart: false);
-            w.Update(SampleLines(s), Lang.Get("Status_InGame", "cs2", 144), Lang.Current["Warn_PawnIo"], offerPawnIo: true);
+            w.Update(SampleLines(s), Lang.Get("Status_InGame", "cs2", 144), Lang.Current[offer == PawnIoState.Outdated ? "Warn_PawnIoOld" : "Warn_PawnIo"], offer);
             var root = (FrameworkElement)w.Content;
             var size = Layout(root, w.Width - FrameSides, double.PositiveInfinity);
-            Save(root, size, $"main_{lang}.png");
+            Save(root, size, $"main_{lang}_{offer}.png");
             return (size, CutText(root, size));
         });
         double total = size.Height + FrameTop + FrameBottom;

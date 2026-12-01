@@ -10,14 +10,16 @@ public static class Log
 
     const long MaxBytes = 1_000_000;
 
-    public static void Error(Exception ex, string where)
+    public static void Error(Exception ex, string where) => Error(ex.ToString(), where);
+
+    public static void Error(string message, string where)
     {
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             if (File.Exists(Path) && new FileInfo(Path).Length > MaxBytes) File.Delete(Path); // never grow without bound
             var version = typeof(Log).Assembly.GetName().Version?.ToString(3);
-            File.AppendAllText(Path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] v{version} {where} | {Environment.OSVersion}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(Path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] v{version} {where} | {Environment.OSVersion}{Environment.NewLine}{message}{Environment.NewLine}{Environment.NewLine}");
         }
         catch { } // logging must never crash the app
     }

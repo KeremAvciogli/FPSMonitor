@@ -119,12 +119,26 @@ public static class SelfTest
         return new(name, ok ? Result.Pass : Result.Fail, ok ? $"geçerli ({state})" : "beklenen alanlar yok");
     }
 
+    static Check CheckPawnIoVersion()
+    {
+        const string name = "PawnIO sürümü";
+        var st = PawnIo.Detect(PawnIo.Probe());
+        return st.State switch
+        {
+            PawnIoState.UpToDate => new(name, Result.Pass, $"{st.Version} ({st.Source})"),
+            PawnIoState.Outdated => new(name, Result.Fail, $"{st.Version} ({st.Source}): {PawnIo.Minimum} altı, FACEIT ile uyumsuz"),
+            PawnIoState.NotInstalled => new(name, Result.Skip, "kurulu değil"),
+            _ => new(name, Result.Fail, "kurulu ama sürüm okunamadı"),
+        };
+    }
+
     static List<Check> CheckSensors(bool admin)
     {
         bool pawnIo = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO") != null;
         var list = new List<Check>
         {
             new("PawnIO sürücüsü", pawnIo ? Result.Pass : Result.Fail, pawnIo ? "kurulu" : "kurulu değil (CPU sıcaklığı için gerekli)"),
+            CheckPawnIoVersion(),
         };
 
         HardwareSource.Snapshot snap;

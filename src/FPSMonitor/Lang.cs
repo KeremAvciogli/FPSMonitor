@@ -94,6 +94,17 @@ public sealed class Lang : INotifyPropertyChanged
             "Не удаётся прочитать температуру CPU: нужен драйвер PawnIO.",
             "无法读取 CPU 温度：需要 PawnIO 驱动。",
             "CPU 温度を読み取れません: PawnIO ドライバーが必要です。"],
+        ["Warn_PawnIoOld"] = [
+            "Your PawnIO version is old and doesn't work with FACEIT.",
+            "PawnIO sürümün eski, FACEIT ile uyumsuz.",
+            "Deine PawnIO-Version ist alt und nicht mit FACEIT kompatibel.",
+            "Tu versión de PawnIO es antigua y no es compatible con FACEIT.",
+            "Votre version de PawnIO est ancienne et incompatible avec FACEIT.",
+            "La tua versione di PawnIO è vecchia e non è compatibile con FACEIT.",
+            "Sua versão do PawnIO é antiga e não é compatível com o FACEIT.",
+            "Ваша версия PawnIO устарела и несовместима с FACEIT.",
+            "你的 PawnIO 版本较旧，与 FACEIT 不兼容。",
+            "PawnIO のバージョンが古く、FACEIT と互換性がありません。"],
         ["Warn_FpsFailed"] = [
             "FPS measurement could not start: {0}", "FPS ölçümü başlatılamadı: {0}",
             "FPS-Messung konnte nicht starten: {0}", "No se pudo iniciar la medición de FPS: {0}",
@@ -114,6 +125,9 @@ public sealed class Lang : INotifyPropertyChanged
         ["Btn_InstallPawnIo"] = [
             "Install PawnIO", "PawnIO'yu kur", "PawnIO installieren", "Instalar PawnIO", "Installer PawnIO",
             "Installa PawnIO", "Instalar PawnIO", "Установить PawnIO", "安装 PawnIO", "PawnIO をインストール"],
+        ["Btn_UpdatePawnIo"] = [
+            "Update PawnIO", "PawnIO'yu güncelle", "PawnIO aktualisieren", "Actualizar PawnIO", "Mettre à jour PawnIO",
+            "Aggiorna PawnIO", "Atualizar PawnIO", "Обновить PawnIO", "更新 PawnIO", "PawnIO を更新"],
         ["Btn_Installing"] = [
             "Installing…", "Kuruluyor…", "Wird installiert…", "Instalando…", "Installation…", "Installazione…",
             "Instalando…", "Установка…", "正在安装…", "インストール中…"],
@@ -128,6 +142,17 @@ public sealed class Lang : INotifyPropertyChanged
             "Не удалось установить PawnIO. Страница загрузки откроется в браузере.",
             "无法安装 PawnIO。将在浏览器中打开下载页面。",
             "PawnIO をインストールできませんでした。ダウンロードページをブラウザーで開きます。"],
+        ["Msg_PawnIoUpdateFailed"] = [
+            "PawnIO could not be updated. Its download page is opening in your browser.",
+            "PawnIO güncellenemedi. Kurulum sayfası tarayıcıda açılıyor.",
+            "PawnIO konnte nicht aktualisiert werden. Die Download-Seite wird im Browser geöffnet.",
+            "No se pudo actualizar PawnIO. Se abrirá su página de descarga en el navegador.",
+            "PawnIO n'a pas pu être mis à jour. Sa page de téléchargement s'ouvre dans le navigateur.",
+            "Impossibile aggiornare PawnIO. La pagina di download si apre nel browser.",
+            "Não foi possível atualizar o PawnIO. A página de download será aberta no navegador.",
+            "Не удалось обновить PawnIO. Страница загрузки откроется в браузере.",
+            "无法更新 PawnIO。将在浏览器中打开下载页面。",
+            "PawnIO を更新できませんでした。ダウンロードページをブラウザーで開きます。"],
         ["Version"] = ["Version {0}", "Sürüm {0}", "Version {0}", "Versión {0}", "Version {0}", "Versione {0}", "Versão {0}", "Версия {0}", "版本 {0}", "バージョン {0}"],
         ["Opt_Background"] = ["Background", "Arka plan", "Hintergrund", "Fondo", "Arrière-plan", "Sfondo", "Fundo", "Фон", "背景", "背景"],
         ["Opt_Color"] = ["Text color", "Yazı rengi", "Textfarbe", "Color del texto", "Couleur du texte", "Colore del testo", "Cor do texto", "Цвет текста", "文字颜色", "文字色"],

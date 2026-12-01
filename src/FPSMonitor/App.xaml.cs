@@ -22,6 +22,7 @@ public partial class App : Application
     SensorsWindow? sensorsWindow;
     string? fpsError;   // exception text; shown translated through Warn_FpsFailed
     string? busyHotkey; // a hotkey that could not be registered, shown in the warning
+    PawnIoState pawnIo; // read at startup and after an install or update, not every tick
     Action? menuTexts;
     bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
     bool lastGame;
@@ -62,6 +63,7 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
         s = Settings.Load();
         Lang.Current.Set(s.Language ?? Lang.Detect());
+        pawnIo = PawnIo.Current().State;
         hw = new HardwareSource();
         new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();
         overlay = new OverlayWindow();
@@ -130,7 +132,7 @@ public partial class App : Application
 
         var r0 = latest ?? NoReadings;
         var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras);
-        if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), NeedsPawnIo(r0.Snap));
+        if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), PawnIoOffer(r0.Snap));
         if (!show) return;
 
         overlay!.Render(lines, s);
@@ -173,23 +175,31 @@ public partial class App : Application
         return Lang.Current[s.Show == ShowMode.Never ? "Status_Off" : "Status_Waiting"];
     }
 
-    bool NeedsPawnIo(HardwareSource.Snapshot snap) => s.CpuTemp && latest != null && snap.CpuTemp == null;
+    PawnIoState? PawnIoOffer(HardwareSource.Snapshot snap) =>
+        PawnIo.Offer(pawnIo, s.CpuTemp && latest != null && snap.CpuTemp == null);
 
     string? Warning(HardwareSource.Snapshot snap) =>
         fpsError != null ? Lang.Get("Warn_FpsFailed", fpsError)
         : busyHotkey != null ? Lang.Get("Warn_Hotkey", busyHotkey)
-        : NeedsPawnIo(snap) ? Lang.Current["Warn_PawnIo"]
-        : null;
+        : PawnIoOffer(snap) switch
+        {
+            PawnIoState.NotInstalled => Lang.Current["Warn_PawnIo"],
+            PawnIoState.Outdated => Lang.Current["Warn_PawnIoOld"],
+            _ => null,
+        };
 
-    /// <summary>Installs the PawnIO driver with winget, then reopens the sensors so CPU temperature appears without a restart.</summary>
-    public void InstallPawnIo(Action<bool> done)
+    /// <summary>
+    /// Installs (or, for a version older than 2.1.0, upgrades) the PawnIO driver with winget,
+    /// then reopens the sensors so CPU temperature appears without a restart.
+    /// </summary>
+    public void InstallPawnIo(bool update, Action<bool> done)
     {
         Task.Run(() =>
         {
             try
             {
                 using var p = Process.Start(new ProcessStartInfo("winget",
-                    "install namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements")
+                    $"{(update ? "upgrade" : "install")} namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements")
                 { UseShellExecute = false, CreateNoWindow = true })!;
                 p.WaitForExit();
                 return p.ExitCode == 0;
@@ -197,6 +207,7 @@ public partial class App : Application
             catch { return false; } // winget missing
         }).ContinueWith(t =>
         {
+            pawnIo = PawnIo.Current().State;
             lock (hwLock)
             {
                 hw!.Dispose();

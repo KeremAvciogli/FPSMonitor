@@ -77,7 +77,7 @@ public partial class MainWindow : Window
     void SaveLater(object sender, RoutedEventArgs e) => Dispatcher.InvokeAsync(() => { s.Save(); app.Refresh(); });
 
     /// <summary>Called every tick by App while the window is open.</summary>
-    public void Update(List<(string Label, string Value)> lines, string status, string? warning, bool offerPawnIo)
+    public void Update(List<(string Label, string Value)> lines, string status, string? warning, PawnIoState? pawnIoOffer)
     {
         OverlayWindow.Fill(PreviewText, lines, s.TextColor);
         Preview.Background = OverlayWindow.BackgroundBrush(s.BackgroundOpacity);
@@ -86,7 +86,12 @@ public partial class MainWindow : Window
         StatusText.Text = status;
         WarningText.Text = warning;
         WarningPanel.Visibility = warning == null ? Visibility.Collapsed : Visibility.Visible;
-        PawnIoButton.Visibility = offerPawnIo ? Visibility.Visible : Visibility.Collapsed;
+        PawnIoButton.Visibility = pawnIoOffer == null ? Visibility.Collapsed : Visibility.Visible;
+        if (pawnIoOffer != null && pawnIoOffer != offer && PawnIoButton.IsEnabled) // not while winget is running
+        {
+            offer = pawnIoOffer.Value;
+            BindPawnIoButton();
+        }
         SensorCount.Text = s.AdvancedSensors.Count == 0 ? Lang.Current["Sensors_None"] : Lang.Get("Sensors_Count", s.AdvancedSensors.Count);
     }
 
@@ -112,15 +117,22 @@ public partial class MainWindow : Window
         app.Refresh();
     }
 
+    PawnIoState offer = PawnIoState.NotInstalled; // matches the button's binding in XAML
+
+    void BindPawnIoButton() => PawnIoButton.SetBinding(ContentProperty,
+        new System.Windows.Data.Binding(offer == PawnIoState.Outdated ? "[Btn_UpdatePawnIo]" : "[Btn_InstallPawnIo]") { Source = Lang.Current });
+
     void PawnIo_Click(object sender, RoutedEventArgs e)
     {
+        bool update = offer == PawnIoState.Outdated;
         PawnIoButton.IsEnabled = false;
         PawnIoButton.Content = Lang.Current["Btn_Installing"]; // replaces the binding until done
-        app.InstallPawnIo(ok =>
+        app.InstallPawnIo(update, ok =>
         {
             PawnIoButton.IsEnabled = true;
-            PawnIoButton.SetBinding(ContentProperty, new System.Windows.Data.Binding("[Btn_InstallPawnIo]") { Source = Lang.Current });
-            if (!ok) MessageBox.Show(this, Lang.Current["Msg_PawnIoFailed"], "FPSMonitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+            BindPawnIoButton();
+            if (!ok) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoUpdateFailed" : "Msg_PawnIoFailed"], "FPSMonitor",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         });
     }
 

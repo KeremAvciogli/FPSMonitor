@@ -377,6 +377,17 @@ public class LogTests
         File.Delete(Log.Path);
     }
 
+    [Fact] // here, not in PawnIoTests: tests that set Log.Path must not run in parallel
+    public void Unknown_pawnio_version_is_written_to_the_log()
+    {
+        Log.Path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".log");
+        Assert.Equal(PawnIoState.Unknown, PawnIo.Current(() => new(true, null, true, () => null)).State);
+        Assert.Contains("PawnIO", File.ReadAllText(Log.Path));
+        File.Delete(Log.Path);
+        PawnIo.Current(() => new(true, "2.2.0", true, () => null));
+        Assert.False(File.Exists(Log.Path)); // a readable version logs nothing
+    }
+
     [Fact]
     public void Same_error_is_reported_once_per_session()
     {
@@ -457,5 +468,84 @@ public class GameDetectorTests
         Assert.False(GameDetector.IsGame("fpsmonitor", (30, 33)));    // our own settings window, case-insensitive
         Assert.False(GameDetector.IsGame("cs2", (5, 200)));           // barely drawing
         Assert.False(GameDetector.IsGame("cs2", null));               // not drawing at all
+    }
+}
+
+public class PawnIoTests
+{
+    static PawnIoProbe Probe(bool key, string? display, bool service, string? file = null, Action? fileRead = null) =>
+        new(key, display, service, () => { fileRead?.Invoke(); return file; });
+
+    [Theory]
+    [InlineData("2.1.0", true)]
+    [InlineData("2.1.0.0", true)]
+    [InlineData("2.1", true)]
+    [InlineData("2.2.0.0", true)]
+    [InlineData("10.0", true)]
+    [InlineData("2.0.9", false)]
+    [InlineData("2.0.10.3", false)]
+    [InlineData("1.9", false)]
+    public void Version_is_compared_as_major_minor_build(string version, bool current) =>
+        Assert.Equal(current, PawnIo.Parse(version) >= PawnIo.Minimum);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("beta")]
+    public void Unreadable_version_parses_to_null(string? version) => Assert.Null(PawnIo.Parse(version));
+
+    [Fact]
+    public void Not_installed_when_neither_uninstall_key_nor_service_exists()
+    {
+        var st = PawnIo.Detect(Probe(false, null, false, "2.2.0"));
+        Assert.Equal(PawnIoState.NotInstalled, st.State);
+        Assert.Equal(PawnIoState.NotInstalled, PawnIo.Offer(st.State, cpuTempMissing: true));  // install prompt as before
+        Assert.Null(PawnIo.Offer(st.State, cpuTempMissing: false));
+    }
+
+    [Fact]
+    public void Current_version_shows_no_prompt_even_without_cpu_temperature()
+    {
+        bool fileRead = false;
+        var st = PawnIo.Detect(Probe(true, "2.2.0.0", true, "1.0", () => fileRead = true));
+        Assert.Equal((PawnIoState.UpToDate, new Version(2, 2, 0), "Uninstall DisplayVersion"), (st.State, st.Version, st.Source));
+        Assert.False(fileRead); // DisplayVersion wins; the driver file is not even opened
+        Assert.Null(PawnIo.Offer(st.State, cpuTempMissing: true));
+    }
+
+    [Fact]
+    public void Old_version_offers_an_update()
+    {
+        var st = PawnIo.Detect(Probe(true, "2.0.1", true));
+        Assert.Equal(PawnIoState.Outdated, st.State);
+        Assert.Equal(PawnIoState.Outdated, PawnIo.Offer(st.State, cpuTempMissing: false));
+        Assert.Equal(PawnIoState.Outdated, PawnIo.Offer(st.State, cpuTempMissing: true));
+    }
+
+    [Fact]
+    public void Driver_file_version_is_used_when_display_version_is_missing()
+    {
+        var st = PawnIo.Detect(Probe(false, null, true, "2.0.0"));
+        Assert.Equal((PawnIoState.Outdated, "PawnIO.sys"), (st.State, st.Source));
+        Assert.Equal(PawnIoState.UpToDate, PawnIo.Detect(Probe(true, "garbage", true, "2.1.0")).State);
+    }
+
+    [Fact]
+    public void Unknown_version_shows_nothing()
+    {
+        Assert.Equal(PawnIoState.Unknown, PawnIo.Detect(Probe(true, null, false)).State);   // key without version, no service
+        var st = PawnIo.Detect(Probe(false, null, true, null));                               // service, driver file unreadable
+        Assert.Equal(PawnIoState.Unknown, st.State);
+        Assert.Null(PawnIo.Offer(st.State, cpuTempMissing: true));
+    }
+
+    [Fact]
+    public void Driver_path_is_resolved_from_the_service_image_path()
+    {
+        var windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        Assert.Equal(Path.Combine(windir, @"System32\DriverStore\x\PawnIO.sys"), PawnIo.DriverPath(@"\SystemRoot\System32\DriverStore\x\PawnIO.sys"));
+        Assert.Equal(Path.Combine(windir, @"System32\drivers\PawnIO.sys"), PawnIo.DriverPath(@"System32\drivers\PawnIO.sys"));
+        Assert.Equal(@"C:\PawnIO\PawnIO.sys", PawnIo.DriverPath(@"\??\C:\PawnIO\PawnIO.sys"));
+        Assert.Null(PawnIo.DriverPath(null));
     }
 }
