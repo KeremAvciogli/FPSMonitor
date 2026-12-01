@@ -1,5 +1,9 @@
 # Builds everything into dist\: runs the tests, publishes the single-file exe, then makes the installer.
-# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File build.ps1
+# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File build.ps1 [-SelfTest]
+#   -SelfTest  after publishing, run "FPSMonitor.exe --selftest" (asks for admin through UAC), print its
+#              report and stop if any check failed. Off by default because it needs that UAC approval.
+param([switch]$SelfTest)
+
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -16,6 +20,15 @@ Remove-Item -Recurse -Force publish -ErrorAction SilentlyContinue
 dotnet publish src\FPSMonitor -c Release -r win-x64 --self-contained -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 if ($LASTEXITCODE) { throw 'Publish failed' }
+
+if ($SelfTest) {
+    $report = "$env:APPDATA\FPSMonitor\selftest.txt"
+    Remove-Item $report -ErrorAction SilentlyContinue
+    # The exe's manifest requires admin, so this shows a UAC prompt; exit code = number of failed checks.
+    $p = Start-Process publish\FPSMonitor.exe -ArgumentList '--selftest' -Verb RunAs -Wait -PassThru
+    if (Test-Path $report) { Get-Content $report -Encoding UTF8 | Write-Host } else { throw "Self-test wrote no report ($report)" }
+    if ($p.ExitCode -ne 0) { throw "Self-test: $($p.ExitCode) check(s) failed" }
+}
 
 & $iscc /Q "/DAppVer=$version" installer\FPSMonitor.iss
 if ($LASTEXITCODE) { throw 'Installer build failed' }

@@ -89,5 +89,16 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 Runs the tests and builds `dist/FPSMonitor-Setup-<version>.exe` (version from `src/FPSMonitor/FPSMonitor.csproj`).
 
+The tests also draw every window in all 10 languages to `tests/FPSMonitor.Tests/bin/Debug/net10.0-windows/screenshots/`
+and fail if the settings window is taller than a 768p screen or a label is cut off.
+Add `-SelfTest` to run `FPSMonitor.exe --selftest` after publishing (asks for admin): it checks PresentMon, sensors,
+the hotkey, the startup task and the settings file, and writes `%APPDATA%\FPSMonitor\selftest.txt`.
+
+### Yayın öncesi elle kontrol / Manual check before a release
+These need a real screen and a clean PC, so they are not automated:
+- [ ] Overlay appears by itself on top of a real game, windowed and fullscreen, with plausible FPS; `Ctrl+Shift+O` hides and shows it.
+- [ ] Installer on a clean PC (no PawnIO): setup downloads and installs PawnIO, then CPU temperature shows a value.
+- [ ] Desktop shortcut starts the app after one UAC prompt; "Start with Windows" brings it to the tray after a restart.
+
 ## License
 MIT. Bundles PresentMon (MIT) and LibreHardwareMonitorLib (MPL-2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

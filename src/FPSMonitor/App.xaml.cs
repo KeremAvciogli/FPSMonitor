@@ -38,6 +38,9 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Diagnostics only: no window, no tray icon, no single-instance lock; exit code = failed checks.
+        if (e.Args.Contains("--selftest")) { Shutdown(SelfTest.Run()); return; }
+
         mutex = new Mutex(true, InstanceName, out bool first);
         var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Show");
         if (!first) { showSignal.Set(); Shutdown(); return; } // already running: bring its window up instead
@@ -157,7 +160,7 @@ public partial class App : Application
     }
 
     /// <summary>Re-renders overlay and preview right away; called after every settings change.</summary>
-    public void Refresh() => Tick();
+    public void Refresh() { if (main != null) Tick(); } // ignored before startup has finished
 
     string Status(bool game, int pid, (double Fps, double Ms)? f, bool shown)
     {

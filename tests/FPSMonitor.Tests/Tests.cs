@@ -217,6 +217,7 @@ public class OverlayTests
     }
 }
 
+[Collection("UI")]
 public class LangTests
 {
     [Fact]
@@ -253,9 +254,9 @@ public class LangTests
     [Fact]
     public void Switching_language_changes_texts_and_unknown_code_means_english()
     {
-        Lang.Current.Set("de");
+        Ui.Run(() => { Lang.Current.Set("de"); return 0; }); // windows from visual tests listen on the UI thread
         Assert.Equal("Immer", Lang.Current["Show_Always"]);
-        Lang.Current.Set("xx");
+        Ui.Run(() => { Lang.Current.Set("xx"); return 0; });
         Assert.Equal("Always", Lang.Current["Show_Always"]);
         Assert.Equal("In game: cs2, 144 FPS", Lang.Get("Status_InGame", "cs2", 144));
     }
@@ -291,6 +292,34 @@ public class AutostartTests
         Assert.Equal("--tray", doc.Descendants(ns + "Arguments").Single().Value);
         Assert.Equal("PT0S", doc.Descendants(ns + "ExecutionTimeLimit").Single().Value);
         Assert.Equal("false", doc.Descendants(ns + "DisallowStartIfOnBatteries").Single().Value);
+    }
+}
+
+public class SelfTestTests
+{
+    [Fact]
+    public void Self_test_runs_every_check_and_writes_a_report()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".txt");
+        int failed = SelfTest.Run(path, presentMonSeconds: 1); // test host is not admin: PresentMon is expected to fail
+        var report = File.ReadAllText(path);
+        File.Delete(path);
+
+        foreach (var name in new[] { "Ayar dosyası", "PresentMon", "Kısayol", "Zamanlanmış görev XML", "PawnIO sürücüsü", "RAM" })
+            Assert.Contains(name, report);
+        Assert.Contains("Sonuç:", report);
+        Assert.Equal(System.Text.RegularExpressions.Regex.Matches(report, "^KALDI", System.Text.RegularExpressions.RegexOptions.Multiline).Count, failed);
+        Assert.Contains("GEÇTİ   ", report); // RAM and the task XML never need admin
+    }
+
+    [Fact]
+    public void Report_labels_every_result()
+    {
+        var text = SelfTest.Format([new("A", SelfTest.Result.Pass, "ok"), new("B", SelfTest.Result.Fail, "x"), new("C", SelfTest.Result.Skip, "y")], admin: false);
+        Assert.Contains("GEÇTİ    A", text);
+        Assert.Contains("KALDI    B", text);
+        Assert.Contains("ATLANDI  C", text);
+        Assert.Contains("Sonuç: 1 geçti, 1 kaldı, 1 atlandı", text);
     }
 }
 

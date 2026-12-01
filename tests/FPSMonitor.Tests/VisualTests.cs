@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using FPSMonitor;
+
+namespace FPSMonitor.Tests;
+
+/// <summary>Tests that change Lang.Current share this collection so they never run at the same time.</summary>
+[CollectionDefinition("UI", DisableParallelization = true)]
+public class UiCollection;
+
+/// <summary>
+/// WPF raises Startup as soon as the dispatcher runs, even without Run(). The real App.OnStartup would take the
+/// single-instance lock, signal a running FPSMonitor and start PresentMon, so tests use an App that skips it.
+/// </summary>
+class TestApp : App
+{
+    protected override void OnStartup(StartupEventArgs e) { }
+    protected override void OnExit(ExitEventArgs e) { }
+}
+
+/// <summary>
+/// One STA thread hosting the app's own Application object with the Fluent theme, so windows are built
+/// exactly like in the app. Windows are never shown: they are measured, arranged and drawn into a bitmap.
+/// </summary>
+static class Ui
+{
+    static readonly Dispatcher dispatcher = Start();
+    static Exception? asyncError; // errors from queued work (bindings, layout) would otherwise kill the test host
+
+    static Dispatcher Start()
+    {
+        Dispatcher? d = null;
+        using var ready = new ManualResetEventSlim();
+        var t = new Thread(() =>
+        {
+            d = Dispatcher.CurrentDispatcher;
+            d.UnhandledException += (_, e) => { asyncError ??= e.Exception; e.Handled = true; };
+            // XAML resources such as /Assets/icon.ico live in the app assembly, not in the test host. The public
+            // setter throws once the test host has fixed it, so set the backing field (test-only workaround).
+            typeof(Application).GetField("_resourceAssembly", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                .SetValue(null, typeof(App).Assembly);
+#pragma warning disable WPF0001 // Fluent ThemeMode is marked experimental
+            _ = new TestApp { ShutdownMode = ShutdownMode.OnExplicitShutdown, ThemeMode = ThemeMode.Dark };
+#pragma warning restore WPF0001
+            ready.Set();
+            Dispatcher.Run();
+        }) { IsBackground = true, Name = "UI tests" };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        ready.Wait();
+        return d!;
+    }
+
+    /// <summary>Runs UI work and returns its measurements; asserts belong on the test thread, never in here.</summary>
+    public static T Run<T>(Func<T> f)
+    {
+        var result = dispatcher.Invoke(f);
+        dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); // let queued binding/layout work finish
+        var e = Interlocked.Exchange(ref asyncError, null);
+        if (e != null) throw new InvalidOperationException("UI thread error: " + e.Message, e);
+        return result;
+    }
+}
+
+[Collection("UI")]
+public class VisualTests
+{
+    // 768p screen at 100 % minus the taskbar (48 px) leaves ~720 px. An unshown Window does not measure itself,
+    // so its content is measured and the Windows 11 frame is added: 31 px title bar + 8 px bottom border,
+    // and 8 px resize border on each side.
+    const double MaxWindowHeight = 720, FrameTop = 31, FrameBottom = 8, FrameSides = 16;
+    static readonly string Dir = Path.Combine(AppContext.BaseDirectory, "screenshots");
+    static readonly Lazy<HardwareSource> Hardware = new(() => { var h = new HardwareSource(); h.Update(null, []); return h; });
+
+    public static IEnumerable<object[]> Languages => Lang.Languages.Select(l => new object[] { l.Code });
+
+    static List<(string, string)> SampleLines(Settings s) => OverlayWindow.Lines(s,
+        new HardwareSource.Snapshot(34, 62, 97, 71, 18.2f, 24, 14.1f, 63.7f), (144.4, 6.9), [("CPU Core #1", "65°C")]);
+
+    [Theory, MemberData(nameof(Languages))]
+    public void MainWindow_fits_768p_and_no_text_is_cut(string lang)
+    {
+        var (size, problems) = Ui.Run(() =>
+        {
+            Lang.Current.Set(lang);
+            // Worst case for height: Advanced mode panel and the PawnIO warning with its button are both visible.
+            var s = new Settings { Advanced = true };
+            var w = new MainWindow(s, (App)Application.Current, autostart: false);
+            w.Update(SampleLines(s), Lang.Get("Status_InGame", "cs2", 144), Lang.Current["Warn_PawnIo"], offerPawnIo: true);
+            var root = (FrameworkElement)w.Content;
+            var size = Layout(root, w.Width - FrameSides, double.PositiveInfinity);
+            Save(root, size, $"main_{lang}.png");
+            return (size, CutText(root, size));
+        });
+        double total = size.Height + FrameTop + FrameBottom;
+        if (total > MaxWindowHeight) problems.Insert(0, $"too tall: {total:0} px with its frame, limit {MaxWindowHeight} px (768p screen)");
+        Assert.True(problems.Count == 0, Report(lang, problems));
+    }
+
+    [Theory, MemberData(nameof(Languages))]
+    public void SensorsWindow_renders_and_no_text_is_cut(string lang)
+    {
+        var problems = Ui.Run(() =>
+        {
+            Lang.Current.Set(lang);
+            var w = new SensorsWindow(Hardware.Value, new Settings());
+            var root = (FrameworkElement)w.Content;
+            var size = Layout(root, w.Width - FrameSides, w.Height - FrameTop - FrameBottom);
+            Save(root, size, $"sensors_{lang}.png");
+            return CutText(root, size, skip: e => e is DataGridCell or DataGridRow); // sensor names come from the hardware
+        });
+        Assert.True(problems.Count == 0, Report(lang, problems));
+    }
+
+    [Theory, MemberData(nameof(Languages))]
+    public void Overlay_renders_for_sizes_and_colors(string lang)
+    {
+        var results = Ui.Run(() =>
+        {
+            Lang.Current.Set(lang);
+            var list = new List<(double FontSize, Size Size, List<string> Problems)>();
+            foreach (var (fontSize, color) in new[] { (10.0, "white"), (15.0, "colorful"), (32.0, "red") })
+            {
+                var s = new Settings { FontSize = fontSize, TextColor = color, BackgroundOpacity = 70 };
+                var w = new OverlayWindow();
+                w.Render(SampleLines(s), s);
+                var root = (FrameworkElement)w.Content;
+                var size = Layout(root, double.PositiveInfinity, double.PositiveInfinity);
+                Save(root, size, fontSize == 15 ? $"overlay_{lang}.png" : $"overlay_{lang}_{fontSize:0}_{color}.png");
+                list.Add((fontSize, size, CutText(root, size)));
+                w.Close();
+            }
+            return list;
+        });
+        for (int i = 0; i < results.Count; i++)
+        {
+            Assert.True(results[i].Problems.Count == 0, Report($"{lang} size {results[i].FontSize}", results[i].Problems));
+            if (i > 0) Assert.True(results[i].Size.Width > results[i - 1].Size.Width, $"{lang}: overlay did not grow with font size");
+        }
+    }
+
+    static Size Layout(FrameworkElement e, double width, double height)
+    {
+        e.Measure(new Size(width, height));
+        var size = new Size(double.IsInfinity(width) ? e.DesiredSize.Width : width,
+                            double.IsInfinity(height) ? e.DesiredSize.Height : height);
+        e.Arrange(new Rect(size));
+        e.UpdateLayout();
+        return size;
+    }
+
+    static void Save(Visual v, Size size, string name)
+    {
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), 96, 96, PixelFormats.Pbgra32);
+        // Fluent windows are transparent (Mica); paint the dark theme background so the PNG is readable.
+        var bg = new DrawingVisual();
+        using (var dc = bg.RenderOpen()) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20)), null, new Rect(size));
+        bmp.Render(bg);
+        bmp.Render(v);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bmp));
+        Directory.CreateDirectory(Dir);
+        using var f = File.Create(Path.Combine(Dir, name));
+        png.Save(f);
+    }
+
+    /// <summary>
+    /// Every visible TextBlock must lie inside the window, and a single-line one must be as wide as its text
+    /// (otherwise the button or label clips it).
+    /// </summary>
+    static List<string> CutText(FrameworkElement root, Size size, Func<DependencyObject, bool>? skip = null)
+    {
+        var problems = new List<string>();
+        void Walk(DependencyObject d)
+        {
+            if (d is UIElement { Visibility: not Visibility.Visible }) return;
+            if (skip?.Invoke(d) == true) return;
+            if (d is TextBlock tb && tb.ActualWidth > 0 && !string.IsNullOrEmpty(tb.Text))
+            {
+                var r = tb.TransformToAncestor(root).TransformBounds(new Rect(tb.RenderSize));
+                if (r.Left < -0.5 || r.Top < -0.5 || r.Right > size.Width + 0.5 || r.Bottom > size.Height + 0.5)
+                    problems.Add($"outside the window: \"{tb.Text}\" at {r}");
+                if (tb.TextWrapping == TextWrapping.NoWrap && !tb.Text.Contains('\n'))
+                {
+                    // Same text mode as the TextBlock; 2 px slack covers layout rounding (checked against the PNGs:
+                    // 1-2 px "cuts" are drawn in full, real cuts lose whole letters).
+                    var ft = new FormattedText(tb.Text, CultureInfo.CurrentUICulture, tb.FlowDirection,
+                        new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), tb.FontSize, Brushes.Black,
+                        null, TextOptions.GetTextFormattingMode(tb), VisualTreeHelper.GetDpi(tb).PixelsPerDip);
+                    if (ft.WidthIncludingTrailingWhitespace > tb.ActualWidth + 2)
+                        problems.Add($"cut: \"{tb.Text}\" needs {ft.WidthIncludingTrailingWhitespace:0} px, has {tb.ActualWidth:0} px");
+                }
+            }
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+        Walk(root);
+        return problems;
+    }
+
+    static string Report(string what, List<string> problems) => what + ":" + Environment.NewLine + string.Join(Environment.NewLine, problems);
+}

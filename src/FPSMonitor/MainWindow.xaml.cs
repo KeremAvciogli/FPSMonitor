@@ -206,8 +206,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // Closing the window keeps the app running in the tray.
-        if (!app.Quitting) { e.Cancel = true; DragToggle.IsChecked = false; Hide(); }
+        // Closing the window keeps the app running in the tray. (app is null only if the constructor failed.)
+        if (app is { Quitting: false }) { e.Cancel = true; DragToggle.IsChecked = false; Hide(); }
         base.OnClosing(e);
     }
 }

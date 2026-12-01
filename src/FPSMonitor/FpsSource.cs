@@ -21,13 +21,19 @@ public sealed class FpsSource : IDisposable
         Start();
     }
 
-    public void Start()
+    /// <summary>For diagnostics: PresentMon printed its CSV header / how many frame rows were parsed.</summary>
+    public bool HeaderSeen => msCol >= 0;
+    public int FrameRows => frameRows;
+    int frameRows;
+
+    /// <param name="session">ETW session name; the self-test uses its own so it never stops a running app's session.</param>
+    public void Start(string session = "FPSMonitor")
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "Assets", "PresentMon.exe");
         var p = new Process
         {
             StartInfo = new ProcessStartInfo(exe,
-                "--output_stdout --stop_existing_session --session_name FPSMonitor --no_console_stats --no_track_input --no_track_gpu")
+                $"--output_stdout --stop_existing_session --session_name {session} --no_console_stats --no_track_input --no_track_gpu")
             { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true },
         };
         p.OutputDataReceived += (_, e) => { if (e.Data != null) OnLine(e.Data, Environment.TickCount64); };
@@ -57,6 +63,7 @@ public sealed class FpsSource : IDisposable
             if (!frames.TryGetValue(pid, out var q)) frames[pid] = q = new();
             q.Enqueue((now, ms));
             Trim(q, now);
+            frameRows++;
         }
     }
 

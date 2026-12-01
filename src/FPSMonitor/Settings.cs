@@ -30,7 +30,7 @@ public class Settings
     public double X { get; set; }
     public double Y { get; set; }
 
-    static readonly string DefaultPath =
+    public static readonly string DefaultPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "settings.json");
 
     public static Settings Load(string? path = null)

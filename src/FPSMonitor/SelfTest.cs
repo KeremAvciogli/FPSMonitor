@@ -1,0 +1,149 @@
+using System.IO;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using Microsoft.Win32;
+
+namespace FPSMonitor;
+
+/// <summary>
+/// FPSMonitor.exe --selftest: checks PresentMon, sensors, hotkey, startup task XML and the settings file
+/// without opening any window, writes a report and exits with the number of failed checks.
+/// </summary>
+public static class SelfTest
+{
+    public enum Result { Pass, Fail, Skip }
+
+    public record Check(string Name, Result Result, string Detail);
+
+    public static readonly string ReportPath =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "selftest.txt");
+
+    const string Session = "FPSMonitorSelfTest"; // never the app's own ETW session
+    const uint Mods = 0x2 | 0x4 | 0x4000, VK_O = 0x4F; // Ctrl+Shift+O, same as App
+
+    /// <returns>Number of failed checks (process exit code).</returns>
+    public static int Run(string? reportPath = null, int presentMonSeconds = 5)
+    {
+        var checks = new List<Check>();
+        void Do(string name, Func<Check> check)
+        {
+            try { checks.Add(check()); }
+            catch (Exception ex) { checks.Add(new(name, Result.Fail, ex.Message)); }
+        }
+
+        bool admin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+        bool appRunning = Mutex.TryOpenExisting("FPSMonitor.SingleInstance", out var m) && m != null;
+        m?.Dispose();
+
+        Do("Ayar dosyası", CheckSettings);
+        Do("PresentMon", () => CheckPresentMon(admin, presentMonSeconds));
+        Do("Kısayol (Ctrl+Shift+O)", () => CheckHotkey(appRunning));
+        Do("Zamanlanmış görev XML", CheckTaskXml);
+        checks.AddRange(CheckSensors(admin));
+
+        var path = reportPath ?? ReportPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, Format(checks, admin), Encoding.UTF8);
+        return checks.Count(c => c.Result == Result.Fail);
+    }
+
+    public static string Format(IReadOnlyList<Check> checks, bool admin)
+    {
+        static string Label(Result r) => r switch { Result.Pass => "GEÇTİ", Result.Fail => "KALDI", _ => "ATLANDI" };
+        var sb = new StringBuilder();
+        sb.AppendLine($"FPSMonitor {typeof(SelfTest).Assembly.GetName().Version?.ToString(3)} self-test  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"Windows {Environment.OSVersion.Version}, yönetici: {(admin ? "evet" : "hayır")}");
+        sb.AppendLine();
+        int width = checks.Max(c => c.Name.Length) + 2;
+        foreach (var c in checks) sb.AppendLine($"{Label(c.Result),-8} {c.Name.PadRight(width)} {c.Detail}");
+        sb.AppendLine();
+        sb.AppendLine($"Sonuç: {checks.Count(c => c.Result == Result.Pass)} geçti, " +
+                      $"{checks.Count(c => c.Result == Result.Fail)} kaldı, {checks.Count(c => c.Result == Result.Skip)} atlandı");
+        return sb.ToString();
+    }
+
+    static Check CheckSettings()
+    {
+        const string name = "Ayar dosyası";
+        if (!File.Exists(Settings.DefaultPath)) return new(name, Result.Skip, $"yok, varsayılanlar kullanılır ({Settings.DefaultPath})");
+        var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Settings.DefaultPath)); // throws on a broken file
+        return s == null
+            ? new(name, Result.Fail, "dosya boş")
+            : new(name, Result.Pass, $"okundu: dil={s.Language ?? "otomatik"}, görünme={s.Show}, yazı={s.FontSize:0}");
+    }
+
+    static Check CheckPresentMon(bool admin, int seconds)
+    {
+        const string name = "PresentMon";
+        using var fps = new FpsSource();
+        fps.Start(Session);
+        for (int i = 0; i < seconds * 10 && !fps.HeaderSeen; i++) Thread.Sleep(100);
+        if (fps.HeaderSeen) Thread.Sleep(1000); // let a few frame rows arrive
+        if (!fps.HeaderSeen)
+            return new(name, Result.Fail, $"{seconds} sn içinde çıktı gelmedi" + (admin ? "" : " (yönetici değil; ETW yönetici ister)"));
+        return new(name, Result.Pass, $"çıktı geldi, {fps.FrameRows} kare satırı okundu");
+    }
+
+    static Check CheckHotkey(bool appRunning)
+    {
+        const string name = "Kısayol (Ctrl+Shift+O)";
+        if (appRunning) return new(name, Result.Skip, "FPSMonitor çalışıyor, kısayol onda");
+        const int id = 0x5E1F;
+        if (!Native.RegisterHotKey(IntPtr.Zero, id, Mods, VK_O)) return new(name, Result.Fail, "başka bir uygulama kullanıyor");
+        Native.UnregisterHotKey(IntPtr.Zero, id);
+        return new(name, Result.Pass, "kaydedilebiliyor");
+    }
+
+    static Check CheckTaskXml()
+    {
+        const string name = "Zamanlanmış görev XML";
+        var doc = XDocument.Parse(Autostart.TaskXml(Environment.ProcessPath ?? "FPSMonitor.exe", WindowsIdentity.GetCurrent().Name));
+        var ns = doc.Root!.Name.Namespace;
+        bool ok = doc.Descendants(ns + "ExecutionTimeLimit").Single().Value == "PT0S"
+                  && doc.Descendants(ns + "Arguments").Single().Value == "--tray";
+        string state = Autostart.Enabled ? "görev kurulu" : "görev kurulu değil";
+        return new(name, ok ? Result.Pass : Result.Fail, ok ? $"geçerli ({state})" : "beklenen alanlar yok");
+    }
+
+    static List<Check> CheckSensors(bool admin)
+    {
+        bool pawnIo = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO") != null;
+        var list = new List<Check>
+        {
+            new("PawnIO sürücüsü", pawnIo ? Result.Pass : Result.Fail, pawnIo ? "kurulu" : "kurulu değil (CPU sıcaklığı için gerekli)"),
+        };
+
+        HardwareSource.Snapshot snap;
+        try
+        {
+            using var hw = new HardwareSource();
+            hw.Update(null, []);
+            Thread.Sleep(600); // CPU load needs two samples
+            hw.Update(null, []);
+            snap = hw.Read();
+        }
+        catch (Exception ex)
+        {
+            list.Add(new("Sensörler", Result.Fail, "donanım okunamadı: " + ex.Message));
+            return list;
+        }
+        static string F(float? v, string unit) => v is { } x ? $"{x:0.#}{unit}" : "—";
+
+        list.Add(snap.CpuLoad != null ? new("CPU kullanımı", Result.Pass, F(snap.CpuLoad, " %"))
+                                      : new("CPU kullanımı", Result.Fail, "okunamadı"));
+        list.Add(snap.CpuTemp != null ? new("CPU sıcaklığı", Result.Pass, F(snap.CpuTemp, " °C"))
+            : new("CPU sıcaklığı", Result.Fail,
+                  !admin ? "okunamadı (yönetici değil)" : pawnIo ? "okunamadı (PawnIO kurulu ama değer yok)" : "okunamadı (PawnIO yok)"));
+        list.Add(snap.GpuLoad != null ? new("GPU", Result.Pass, $"{F(snap.GpuLoad, " %")}, {F(snap.GpuTemp, " °C")} ({snap.GpuId})")
+                                      : new("GPU", Result.Fail, "ekran kartı okunamadı"));
+        list.Add(snap.VramUsedGb != null && snap.VramTotalGb != null
+            ? new("VRAM", Result.Pass, $"{F(snap.VramUsedGb, "")} / {F(snap.VramTotalGb, " GB")}")
+            : new("VRAM", Result.Fail, "okunamadı"));
+        list.Add(snap.RamUsedGb != null && snap.RamTotalGb != null
+            ? new("RAM", Result.Pass, $"{F(snap.RamUsedGb, "")} / {F(snap.RamTotalGb, " GB")}")
+            : new("RAM", Result.Fail, "okunamadı"));
+        return list;
+    }
+}
