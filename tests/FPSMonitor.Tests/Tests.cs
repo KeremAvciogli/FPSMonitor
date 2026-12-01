@@ -185,6 +185,26 @@ public class FpsSourceTests
     }
 }
 
+public class JobObjectTests
+{
+    [Fact]
+    public void Closing_the_job_ends_its_processes()
+    {
+        using var p = System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 30 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })!;
+        try
+        {
+            var job = new JobObject();
+            Assert.False(job.Contains(p));
+            job.Assign(p);
+            Assert.True(job.Contains(p));
+            job.Dispose(); // like FPSMonitor dying: the last handle closes
+            Assert.True(p.WaitForExit(5000));
+        }
+        finally { if (!p.HasExited) p.Kill(); }
+    }
+}
+
 public class HardwareTests
 {
     static HardwareSource.Reading R(string hw, HardwareType t, SensorType k, string name, float? v) => new(hw, t, k, name, v);
@@ -393,11 +413,12 @@ public class SelfTestTests
         var report = File.ReadAllText(path);
         File.Delete(path);
 
-        foreach (var name in new[] { "Ayar dosyası", "PresentMon", "Kısayol", "Zamanlanmış görev XML", "PawnIO sürücüsü", "RAM" })
+        foreach (var name in new[] { "Ayar dosyası", "PresentMon", "PresentMon işe atandı", "Kısayol", "Zamanlanmış görev XML", "PawnIO sürücüsü", "RAM" })
             Assert.Contains(name, report);
         Assert.Contains("Sonuç:", report);
         Assert.Equal(System.Text.RegularExpressions.Regex.Matches(report, "^KALDI", System.Text.RegularExpressions.RegexOptions.Multiline).Count, failed);
         Assert.Contains("GEÇTİ   ", report); // RAM and the task XML never need admin
+        Assert.Matches("GEÇTİ +PresentMon işe atandı", report); // a Job Object needs no admin
     }
 
     [Fact]

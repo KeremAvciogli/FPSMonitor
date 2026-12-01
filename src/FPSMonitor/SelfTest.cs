@@ -39,6 +39,7 @@ public static class SelfTest
 
         Do("Ayar dosyası", CheckSettings);
         Do("PresentMon", () => CheckPresentMon(admin, presentMonSeconds));
+        Do("PresentMon işe atandı", CheckPresentMonJob);
         var hotkey = Settings.Load().GetHotkey(); // the one the app would register
         Do($"Kısayol ({hotkey})", () => CheckHotkey(hotkey, appRunning));
         Do("Zamanlanmış görev XML", CheckTaskXml);
@@ -85,6 +86,16 @@ public static class SelfTest
         if (!fps.HeaderSeen)
             return new(name, Result.Fail, $"{seconds} sn içinde çıktı gelmedi" + (admin ? "" : " (yönetici değil; ETW yönetici ister)"));
         return new(name, Result.Pass, $"çıktı geldi, {fps.FrameRows} kare satırı okundu");
+    }
+
+    static Check CheckPresentMonJob()
+    {
+        const string name = "PresentMon işe atandı";
+        using var fps = new FpsSource();
+        fps.Start(Session);
+        return fps.InJob
+            ? new(name, Result.Pass, "FPSMonitor kapanırsa PresentMon da kapanır (Job Object)")
+            : new(name, Result.Fail, $"atanamadı, ayrıntı: {Log.Path}");
     }
 
     static Check CheckHotkey(Shortcut hotkey, bool appRunning)

@@ -98,6 +98,7 @@ the hotkey, the startup task and the settings file, and writes `%APPDATA%\FPSMon
 These need a real screen and a clean PC, so they are not automated:
 - [ ] Overlay appears by itself on top of a real game, windowed and fullscreen, with plausible FPS; the hotkey (default `Ctrl+Shift+O`) hides and shows it, and a new one picked in the settings works at once.
 - [ ] Installer on a clean PC (no PawnIO): setup downloads and installs PawnIO, then CPU temperature shows a value.
+- [ ] Kill `FPSMonitor.exe` in Task Manager (End task): `PresentMon.exe` disappears from the process list too.
 - [ ] Desktop shortcut starts the app after one UAC prompt; "Start with Windows" brings it to the tray after a restart.
 
 ## License

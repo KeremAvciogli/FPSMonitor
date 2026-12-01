@@ -11,6 +11,7 @@ public sealed class FpsSource : IDisposable
     readonly Dictionary<int, Queue<(long T, double Ms)>> frames = [];
     int pidCol = -1, msCol = -1;
     Process? proc;
+    JobObject? job; // created on the first start, open for this source's life (the app's life)
 
     /// <summary>Starts PresentMon if it never started or died (e.g. its ETW session was stopped by another tool).</summary>
     public void EnsureRunning()
@@ -40,8 +41,13 @@ public sealed class FpsSource : IDisposable
         pidCol = msCol = -1; // a new process prints its header again
         p.Start();           // throws if the exe is missing or blocked; proc stays null so EnsureRunning retries
         proc = p;
+        try { (job ??= new JobObject()).Assign(p); }
+        catch (Exception ex) { Log.Error(ex, "PresentMon Job Object"); } // PresentMon still works, it just may outlive a crash
         p.BeginOutputReadLine();
     }
+
+    /// <summary>For diagnostics: the running PresentMon is in the job, so it ends when FPSMonitor ends.</summary>
+    public bool InJob => job != null && proc != null && job.Contains(proc);
 
     public void OnLine(string line, long now)
     {
@@ -93,10 +99,12 @@ public sealed class FpsSource : IDisposable
         while (q.Count > 0 && now - q.Peek().T > WindowMs) q.Dequeue();
     }
 
-    // shortcut: no Job Object, so a crash leaves PresentMon running until the next start's --stop_existing_session.
+    // PresentMon is in a KILL_ON_JOB_CLOSE job, so Windows ends it even if FPSMonitor crashes or is killed.
+    // If the assignment failed (logged), a crash still leaves it running until the next start's --stop_existing_session.
     public void Dispose()
     {
         try { if (proc is { HasExited: false }) proc.Kill(); } catch { }
         proc?.Dispose();
+        job?.Dispose();
     }
 }
