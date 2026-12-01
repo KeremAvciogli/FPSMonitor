@@ -4,6 +4,7 @@
 
 A dead-simple in-game overlay: FPS, CPU and GPU usage/temperature, VRAM and RAM — in the corner you choose.
 Think RivaTuner, without the 200 settings. Works on NVIDIA, AMD and Intel.
+Available in English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 中文 and 日本語.
 
 **İndir / Download:** [FPSMonitor-Setup (latest release)](../../releases/latest) — Windows 10/11, 64-bit
 
@@ -22,6 +23,7 @@ FPS   144  6.9 ms
    - **Ekranda nerede dursun?** Hazır köşelerden birini seç ya da **Sürükleyerek taşı**'ya basıp penceredeki küçük ekranda göstergeyi sürükle (overlay ekrandaysa o da anında birlikte kayar). **Kenarda küçük boşluk bırak** seçeneğiyle ekran kenarına yapışık ya da biraz içeride durabilir.
    - **Neler görünsün?** Hangi değerlerin görüneceği.
    - **Mod**: *Standart* (sade) veya *Gelişmiş* → "Sensörleri seç…" ile çekirdek başına sıcaklık, MHz, Watt, fan, voltaj vb. her sensörü ekleyebilirsin.
+   - **Dil**: sağ üstteki listeden seç (10 dil). İlk açılışta Windows'un dili kullanılır.
    - **Ne zaman görünsün?** *Oyun açıkken* (varsayılan), *Hep göster* ya da *Gösterme*; aynı anda yalnızca biri seçili olabilir.
    - **Windows açılınca arka planda başlat**: bilgisayar açılınca tepside sessizce başlar (UAC sormaz).
    - **Yazı boyutu**: overlay yazısını büyütüp küçült.
@@ -29,7 +31,7 @@ FPS   144  6.9 ms
 **CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulum sırasında internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), when to show it (while a game runs, always, or never), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; **Ctrl+Shift+O** toggles it any time. Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, Standard/Advanced mode (Advanced lets you add any sensor: per-core temps, clocks, power, fans, voltages). Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
 CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
 
 ## Limitations
@@ -43,6 +45,12 @@ Pencerede **Hata kaydını aç** butonuna bas ve `error.log` dosyasını gönder
 Press **Hata kaydını aç** in the window and send `error.log`.
 
 ## Sürüm notları / Changelog
+
+### 1.3.0
+- Dil seçimi: English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 中文, 日本語. Sağ üstteki listeden seçilir; ilk açılışta Windows'un dili kullanılır.
+- Dil değiştirince pencere, tepsi menüsü ve sensör penceresi anında değişir; yeniden başlatmak gerekmez.
+- Kurulum da Windows diline göre 9 dilde açılır (Çince için İngilizce).
+- Kısayol meşgulken gösterilen uyarı artık var olmayan butonu değil tepsi menüsünü gösteriyor.
 
 ### 1.2.0
 - Yeni **Ne zaman görünsün?** seçimi: *Oyun açıkken*, *Hep göster* ya da *Gösterme*. Aynı anda yalnızca biri seçili olabilir; eski "Oyun yokken de göster" kutusunun yerini aldı.

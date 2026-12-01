@@ -217,6 +217,43 @@ public class OverlayTests
     }
 }
 
+public class LangTests
+{
+    [Fact]
+    public void Every_text_exists_in_every_language_with_the_same_placeholders()
+    {
+        foreach (var (key, row) in Lang.Text)
+        {
+            Assert.True(row.Length == Lang.Languages.Length, $"{key}: {row.Length} translations");
+            var placeholders = System.Text.RegularExpressions.Regex.Matches(row[0], @"\{\d\}").Select(m => m.Value).Order().ToList();
+            for (int i = 0; i < row.Length; i++)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(row[i]), $"{key} is empty in {Lang.Languages[i].Code}");
+                var other = System.Text.RegularExpressions.Regex.Matches(row[i], @"\{\d\}").Select(m => m.Value).Order().ToList();
+                Assert.True(placeholders.SequenceEqual(other), $"{key} placeholders differ in {Lang.Languages[i].Code}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Detects_windows_language_and_falls_back_to_english()
+    {
+        Assert.Equal("tr", Lang.Detect(new System.Globalization.CultureInfo("tr-TR")));
+        Assert.Equal("pt", Lang.Detect(new System.Globalization.CultureInfo("pt-BR")));
+        Assert.Equal("en", Lang.Detect(new System.Globalization.CultureInfo("ko-KR")));
+    }
+
+    [Fact]
+    public void Switching_language_changes_texts_and_unknown_code_means_english()
+    {
+        Lang.Current.Set("de");
+        Assert.Equal("Immer", Lang.Current["Show_Always"]);
+        Lang.Current.Set("xx");
+        Assert.Equal("Always", Lang.Current["Show_Always"]);
+        Assert.Equal("In game: cs2, 144 FPS", Lang.Get("Status_InGame", "cs2", 144));
+    }
+}
+
 public class LogTests
 {
     [Fact]

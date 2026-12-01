@@ -20,7 +20,8 @@ public partial class App : Application
     MainWindow? main;
     WinForms.NotifyIcon? tray;
     SensorsWindow? sensorsWindow;
-    string? fpsError, hotkeyError;
+    string? fpsError;   // exception text; shown translated through Warn_FpsFailed
+    bool hotkeyBusy;
     bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
     bool lastGame, errorShown;
     int gamePid, namePid = -1;
@@ -47,13 +48,14 @@ public partial class App : Application
             Log.Error(ex.Exception, "UI");
             if (errorShown) return; // the 500 ms timer would otherwise stack dialogs
             errorShown = true;
-            MessageBox.Show($"{ex.Exception.Message}\n\nAyrıntılar kaydedildi:\n{Log.Path}", "FPSMonitor hatası",
+            MessageBox.Show($"{ex.Exception.Message}\n\n{Lang.Current["Err_Saved"]}\n{Log.Path}", Lang.Current["Err_Title"],
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             errorShown = false;
         };
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Error((Exception)ex.ExceptionObject, "crash");
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
         s = Settings.Load();
+        Lang.Current.Set(s.Language ?? Lang.Detect());
         hw = new HardwareSource();
         new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();
         overlay = new OverlayWindow();
@@ -62,10 +64,14 @@ public partial class App : Application
         main = new MainWindow(s, this, autostart);
 
         var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("FPSMonitor'ü aç", null, (_, _) => ShowMain());
-        menu.Items.Add("Overlay'i göster / gizle   (Ctrl+Shift+O)", null, (_, _) => Toggle());
+        var open = menu.Items.Add("", null, (_, _) => ShowMain());
+        var toggle = menu.Items.Add("", null, (_, _) => Toggle());
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("Çıkış", null, (_, _) => Quit());
+        var exit = menu.Items.Add("", null, (_, _) => Quit());
+        void MenuTexts() =>
+            (open.Text, toggle.Text, exit.Text) = (Lang.Current["Tray_Open"], Lang.Current["Tray_Toggle"], Lang.Current["Tray_Exit"]);
+        MenuTexts();
+        Lang.Current.Changed += MenuTexts;
         tray = new WinForms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream,
@@ -77,18 +83,18 @@ public partial class App : Application
         tray.MouseDoubleClick += (_, _) => ShowMain();
 
         try { fps.Start(); }
-        catch (Exception ex) { fpsError = "FPS ölçümü başlatılamadı: " + ex.Message; Log.Error(ex, "PresentMon"); }
+        catch (Exception ex) { fpsError = ex.Message; Log.Error(ex, "PresentMon"); }
 
         HwndSource.FromHwnd(overlay.Hwnd).AddHook(WndProc);
         if (!Native.RegisterHotKey(overlay.Hwnd, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_O))
-            hotkeyError = "Ctrl+Shift+O başka bir uygulama tarafından kullanılıyor; göster/gizle için bu penceredeki butonu kullan.";
+            hotkeyBusy = true;
 
         new Thread(() => { while (showSignal.WaitOne()) Dispatcher.BeginInvoke(ShowMain); }) { IsBackground = true }.Start();
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick(), Dispatcher).Start();
         new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) =>
         {
             try { fps.EnsureRunning(); fpsError = null; }
-            catch (Exception ex) { fpsError = "FPS ölçümü başlatılamadı: " + ex.Message; }
+            catch (Exception ex) { fpsError = ex.Message; }
         }, Dispatcher).Start();
 
         if (!e.Args.Contains("--tray")) ShowMain(); // --tray: started with Windows, stay silent in the tray
@@ -155,16 +161,19 @@ public partial class App : Application
 
     string Status(bool game, int pid, (double Fps, double Ms)? f, bool shown)
     {
-        if (game) return f is { } v ? $"Oyunda: {ProcessName(pid)}, {v.Fps:0} FPS" : $"Oyunda: {ProcessName(pid)}";
-        if (manual == false) return "Overlay gizlendi. Ctrl+Shift+O ile geri açabilirsin.";
-        if (shown) return "Overlay ekranda.";
-        return s.Show == ShowMode.Never ? "Overlay kapalı (Gösterme seçili)." : "Oyun bekleniyor. Oyun açılınca overlay kendiliğinden görünür.";
+        if (game) return f is { } v ? Lang.Get("Status_InGame", ProcessName(pid), v.Fps.ToString("0")) : Lang.Get("Status_InGameNoFps", ProcessName(pid));
+        if (manual == false) return Lang.Current["Status_Hidden"];
+        if (shown) return Lang.Current["Status_Shown"];
+        return Lang.Current[s.Show == ShowMode.Never ? "Status_Off" : "Status_Waiting"];
     }
 
     bool NeedsPawnIo(HardwareSource.Snapshot snap) => s.CpuTemp && latest != null && snap.CpuTemp == null;
 
     string? Warning(HardwareSource.Snapshot snap) =>
-        fpsError ?? hotkeyError ?? (NeedsPawnIo(snap) ? "CPU sıcaklığı okunamıyor: bunun için PawnIO sürücüsü gerekli." : null);
+        fpsError != null ? Lang.Get("Warn_FpsFailed", fpsError)
+        : hotkeyBusy ? Lang.Current["Warn_Hotkey"]
+        : NeedsPawnIo(snap) ? Lang.Current["Warn_PawnIo"]
+        : null;
 
     /// <summary>Installs the PawnIO driver with winget, then reopens the sensors so CPU temperature appears without a restart.</summary>
     public void InstallPawnIo(Action<bool> done)

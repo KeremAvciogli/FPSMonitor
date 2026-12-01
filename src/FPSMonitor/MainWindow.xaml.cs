@@ -25,17 +25,29 @@ public partial class MainWindow : Window
         (s.Advanced ? AdvancedRadio : StandardRadio).IsChecked = true;
         (s.Show switch { ShowMode.Always => ShowAlwaysRadio, ShowMode.Never => ShowNeverRadio, _ => ShowGameRadio }).IsChecked = true;
         AutostartBox.IsChecked = autostart;
+        LanguageBox.ItemsSource = Lang.Languages.Select(l => l.Name).ToList();
+        LanguageBox.SelectedIndex = Lang.Current.Index;
         loaded = true;
         // Any checkbox bound to Settings: persist after the binding has written the value.
         AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(SaveLater));
         AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(SaveLater));
         Screen.SizeChanged += (_, _) => PlacePreview();
-        FooterText.Text = $"Sürüm {typeof(App).Assembly.GetName().Version!.ToString(3)}. " +
-                          "Pencereyi kapatınca FPSMonitor tepside çalışmaya devam eder. " +
-                          "Tamamen kapatmak için saatin yanındaki simgeye sağ tıkla ve Çıkış'ı seç.";
+        SetFooter();
+        Lang.Current.Changed += SetFooter;
     }
 
     bool loaded; // ignore Checked events raised while the constructor sets initial state
+
+    void SetFooter() => FooterText.Text = Lang.Get("Footer", typeof(App).Assembly.GetName().Version!.ToString(3));
+
+    void Language_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded || LanguageBox.SelectedIndex < 0) return;
+        s.Language = Lang.Languages[LanguageBox.SelectedIndex].Code;
+        Lang.Current.Set(s.Language);
+        s.Save();
+        app.Refresh();
+    }
 
     // After the binding has written the value: persist it and show it on the overlay right away.
     void SaveLater(object sender, RoutedEventArgs e) => Dispatcher.InvokeAsync(() => { s.Save(); app.Refresh(); });
@@ -50,7 +62,7 @@ public partial class MainWindow : Window
         WarningText.Text = warning;
         WarningPanel.Visibility = warning == null ? Visibility.Collapsed : Visibility.Visible;
         PawnIoButton.Visibility = offerPawnIo ? Visibility.Visible : Visibility.Collapsed;
-        SensorCount.Text = s.AdvancedSensors.Count == 0 ? "Henüz sensör seçilmedi" : $"{s.AdvancedSensors.Count} sensör seçili";
+        SensorCount.Text = s.AdvancedSensors.Count == 0 ? Lang.Current["Sensors_None"] : Lang.Get("Sensors_Count", s.AdvancedSensors.Count);
     }
 
     void Autostart_Changed(object sender, RoutedEventArgs e)
@@ -78,13 +90,12 @@ public partial class MainWindow : Window
     void PawnIo_Click(object sender, RoutedEventArgs e)
     {
         PawnIoButton.IsEnabled = false;
-        PawnIoButton.Content = "Kuruluyor…";
+        PawnIoButton.Content = Lang.Current["Btn_Installing"]; // replaces the binding until done
         app.InstallPawnIo(ok =>
         {
             PawnIoButton.IsEnabled = true;
-            PawnIoButton.Content = "PawnIO'yu kur";
-            if (!ok) MessageBox.Show(this, "PawnIO kurulamadı. Kurulum sayfası tarayıcıda açılıyor.", "FPSMonitor",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            PawnIoButton.SetBinding(ContentProperty, new System.Windows.Data.Binding("[Btn_InstallPawnIo]") { Source = Lang.Current });
+            if (!ok) MessageBox.Show(this, Lang.Current["Msg_PawnIoFailed"], "FPSMonitor", MessageBoxButton.OK, MessageBoxImage.Warning);
         });
     }
 
@@ -173,7 +184,7 @@ public partial class MainWindow : Window
         if (File.Exists(Log.Path))
             Process.Start("explorer.exe", $"/select,\"{Log.Path}\"");
         else
-            MessageBox.Show(this, "Henüz hiç hata kaydedilmedi.", "FPSMonitor", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, Lang.Current["Msg_NoLog"], "FPSMonitor", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     protected override void OnClosing(CancelEventArgs e)

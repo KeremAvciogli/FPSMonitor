@@ -1,8 +1,10 @@
 <Window x:Class="FPSMonitor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:FPSMonitor"
         Title="FPSMonitor" Width="800" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico">
+    <!-- Texts bind to Lang.Current[Key]; switching the language updates them all at once. -->
     <Window.Resources>
         <Style x:Key="Swatch" TargetType="Rectangle">
             <Setter Property="Width" Value="10" />
@@ -18,15 +20,20 @@
     </Window.Resources>
 
     <DockPanel Margin="24,20">
-        <!-- Header: what the app is doing right now -->
+        <!-- Header: what the app is doing right now, and the language picker -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <ComboBox x:Name="LanguageBox" DockPanel.Dock="Right" VerticalAlignment="Top" MinWidth="130"
+                      SelectionChanged="Language_Changed"
+                      ToolTip="{Binding [Language], Source={x:Static local:Lang.Current}}"
+                      AutomationProperties.Name="{Binding [Language], Source={x:Static local:Lang.Current}}" />
             <Image DockPanel.Dock="Left" Source="/Assets/logo.png" Width="48" Height="48" Margin="0,2,14,0"
                    VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" />
             <StackPanel>
                 <TextBlock Text="FPSMonitor" FontSize="24" FontWeight="SemiBold" />
-                <TextBlock x:Name="StatusText" Text="Oyun bekleniyor" FontSize="14" Opacity="0.75" Margin="0,2,0,0" />
+                <TextBlock x:Name="StatusText" FontSize="14" Opacity="0.75" Margin="0,2,0,0" TextWrapping="Wrap" />
                 <DockPanel x:Name="WarningPanel" Margin="0,6,0,0" Visibility="Collapsed">
-                    <Button x:Name="PawnIoButton" DockPanel.Dock="Right" Content="PawnIO'yu kur" Click="PawnIo_Click"
+                    <Button x:Name="PawnIoButton" DockPanel.Dock="Right" Click="PawnIo_Click"
+                            Content="{Binding [Btn_InstallPawnIo], Source={x:Static local:Lang.Current}}"
                             Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
                     <TextBlock x:Name="WarningText" FontSize="13" Foreground="#E0A000" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
@@ -34,8 +41,9 @@
         </DockPanel>
 
         <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
-            <Button DockPanel.Dock="Right" Content="Hata kaydını aç" Click="Log_Click" Margin="12,0,0,0"
-                    ToolTip="Bir sorun olursa bu dosyayı geliştiriciye gönder" />
+            <Button DockPanel.Dock="Right" Click="Log_Click" Margin="12,0,0,0"
+                    Content="{Binding [Btn_OpenLog], Source={x:Static local:Lang.Current}}"
+                    ToolTip="{Binding [Tip_OpenLog], Source={x:Static local:Lang.Current}}" />
             <TextBlock x:Name="FooterText" VerticalAlignment="Center" Opacity="0.6" TextWrapping="Wrap" />
         </DockPanel>
 
@@ -48,8 +56,8 @@
 
             <!-- Position: a miniature screen with a live preview; in drag mode the preview moves the real overlay -->
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Ekranda nerede dursun?" FontSize="16" FontWeight="SemiBold" />
-                <TextBlock Text="Hazır bir köşe seç ya da Sürükleyerek taşı'ya basıp küçük ekrandaki göstergeyi taşı."
+                <TextBlock Text="{Binding [Pos_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding [Pos_Hint], Source={x:Static local:Lang.Current}}"
                            Opacity="0.7" Margin="0,2,0,10" TextWrapping="Wrap" />
                 <Border CornerRadius="8" Background="#1C1F24" BorderBrush="#3A3F47" BorderThickness="2"
                         ClipToBounds="True">
@@ -57,7 +65,7 @@
                         <Canvas x:Name="Screen" Width="384" Height="216" Background="Transparent"
                                 MouseLeftButtonDown="Screen_Down" MouseMove="Screen_Move" MouseLeftButtonUp="Screen_Up"
                                 LostMouseCapture="Screen_LostCapture"
-                                AutomationProperties.Name="Overlay konumu önizlemesi">
+                                AutomationProperties.Name="{Binding [Pos_Title], Source={x:Static local:Lang.Current}}">
                             <Border x:Name="Preview" Background="#B4101010" CornerRadius="3" Padding="5,3"
                                     BorderThickness="1" BorderBrush="Transparent">
                                 <TextBlock x:Name="PreviewText" FontFamily="Consolas" FontSize="9" Foreground="White" />
@@ -66,73 +74,79 @@
                     </Viewbox>
                 </Border>
                 <WrapPanel Margin="0,10,0,0">
-                    <Button Content="Sol üst" Tag="0,0" Click="Preset_Click" Margin="0,0,6,6" />
-                    <Button Content="Üst orta" Tag="0.5,0" Click="Preset_Click" Margin="0,0,6,6" />
-                    <Button Content="Sağ üst" Tag="1,0" Click="Preset_Click" Margin="0,0,6,6" />
-                    <Button Content="Sol alt" Tag="0,1" Click="Preset_Click" Margin="0,0,6,6" />
-                    <Button Content="Sağ alt" Tag="1,1" Click="Preset_Click" Margin="0,0,6,6" />
+                    <Button Content="{Binding [Pos_TL], Source={x:Static local:Lang.Current}}" Tag="0,0" Click="Preset_Click" Margin="0,0,6,6" />
+                    <Button Content="{Binding [Pos_TC], Source={x:Static local:Lang.Current}}" Tag="0.5,0" Click="Preset_Click" Margin="0,0,6,6" />
+                    <Button Content="{Binding [Pos_TR], Source={x:Static local:Lang.Current}}" Tag="1,0" Click="Preset_Click" Margin="0,0,6,6" />
+                    <Button Content="{Binding [Pos_BL], Source={x:Static local:Lang.Current}}" Tag="0,1" Click="Preset_Click" Margin="0,0,6,6" />
+                    <Button Content="{Binding [Pos_BR], Source={x:Static local:Lang.Current}}" Tag="1,1" Click="Preset_Click" Margin="0,0,6,6" />
                 </WrapPanel>
-                <ToggleButton x:Name="DragToggle" Content="Sürükleyerek taşı" HorizontalAlignment="Left"
-                              Checked="Drag_Changed" Unchecked="Drag_Changed"
-                              ToolTip="Açıkken küçük ekrandaki göstergeyi fareyle sürükleyebilirsin; overlay ekrandaysa o da birlikte kayar." />
-                <CheckBox IsChecked="{Binding EdgeGap}" Content="Kenarda küçük boşluk bırak" Margin="0,10,0,0" />
-                <TextBlock Text="Ne zaman görünsün?" Margin="0,12,0,2" />
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="ShowGameRadio" GroupName="Show" Content="Oyun açıkken" Checked="Show_Changed" Margin="0,0,16,0" />
-                    <RadioButton x:Name="ShowAlwaysRadio" GroupName="Show" Content="Hep göster" Checked="Show_Changed" Margin="0,0,16,0" />
-                    <RadioButton x:Name="ShowNeverRadio" GroupName="Show" Content="Gösterme" Checked="Show_Changed" />
-                </StackPanel>
-                <CheckBox x:Name="AutostartBox" Content="Windows açılınca arka planda başlat"
-                          Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
+                <ToggleButton x:Name="DragToggle" HorizontalAlignment="Left" Checked="Drag_Changed" Unchecked="Drag_Changed"
+                              Content="{Binding [Btn_Drag], Source={x:Static local:Lang.Current}}"
+                              ToolTip="{Binding [Tip_Drag], Source={x:Static local:Lang.Current}}" />
+                <CheckBox IsChecked="{Binding EdgeGap}" Margin="0,10,0,0"
+                          Content="{Binding [Opt_EdgeGap], Source={x:Static local:Lang.Current}}" />
+                <TextBlock Text="{Binding [Show_Title], Source={x:Static local:Lang.Current}}" Margin="0,12,0,2" />
+                <WrapPanel>
+                    <RadioButton x:Name="ShowGameRadio" GroupName="Show" Checked="Show_Changed" Margin="0,0,16,0"
+                                 Content="{Binding [Show_Game], Source={x:Static local:Lang.Current}}" />
+                    <RadioButton x:Name="ShowAlwaysRadio" GroupName="Show" Checked="Show_Changed" Margin="0,0,16,0"
+                                 Content="{Binding [Show_Always], Source={x:Static local:Lang.Current}}" />
+                    <RadioButton x:Name="ShowNeverRadio" GroupName="Show" Checked="Show_Changed"
+                                 Content="{Binding [Show_Never], Source={x:Static local:Lang.Current}}" />
+                </WrapPanel>
+                <CheckBox x:Name="AutostartBox" Checked="Autostart_Changed" Unchecked="Autostart_Changed"
+                          Content="{Binding [Opt_Autostart], Source={x:Static local:Lang.Current}}" />
 
-                <TextBlock Text="Yazı boyutu" Margin="0,14,0,2" />
+                <TextBlock Text="{Binding [FontSize], Source={x:Static local:Lang.Current}}" Margin="0,14,0,2" />
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Width="30" TextAlignment="Right" VerticalAlignment="Center"
                                Text="{Binding Value, ElementName=SizeSlider, StringFormat={}{0:0}}" />
                     <Slider x:Name="SizeSlider" Minimum="10" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True"
-                            Value="{Binding FontSize}" ValueChanged="Size_Changed" AutomationProperties.Name="Overlay yazı boyutu" />
+                            Value="{Binding FontSize}" ValueChanged="Size_Changed"
+                            AutomationProperties.Name="{Binding [FontSize], Source={x:Static local:Lang.Current}}" />
                 </DockPanel>
             </StackPanel>
 
             <!-- What to show -->
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Neler görünsün?" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding [Metrics_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
                 <CheckBox IsChecked="{Binding Fps}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="FPS" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding FrameTime}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="Kare süresi (ms)" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="{Binding [M_FrameTime], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding CpuLoad}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#4FC3F7" /><TextBlock Text="CPU kullanımı" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#4FC3F7" /><TextBlock Text="{Binding [M_CpuLoad], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding CpuTemp}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#4FC3F7" /><TextBlock Text="CPU sıcaklığı" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#4FC3F7" /><TextBlock Text="{Binding [M_CpuTemp], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding GpuLoad}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="GPU kullanımı" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_GpuLoad], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding GpuTemp}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="GPU sıcaklığı" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_GpuTemp], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding Vram}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="Ekran kartı belleği (VRAM)" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_Vram], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding Ram}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#CE93D8" /><TextBlock Text="RAM" /></StackPanel>
                 </CheckBox>
 
-                <TextBlock Text="Mod" FontSize="16" FontWeight="SemiBold" Margin="0,18,0,6" />
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="StandardRadio" GroupName="Mode" Content="Standart" Checked="Mode_Changed" Margin="0,0,16,0" />
-                    <RadioButton x:Name="AdvancedRadio" GroupName="Mode" Content="Gelişmiş" Checked="Mode_Changed" />
-                </StackPanel>
+                <TextBlock Text="{Binding [Mode_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,18,0,6" />
+                <WrapPanel>
+                    <RadioButton x:Name="StandardRadio" GroupName="Mode" Checked="Mode_Changed" Margin="0,0,16,0"
+                                 Content="{Binding [Mode_Standard], Source={x:Static local:Lang.Current}}" />
+                    <RadioButton x:Name="AdvancedRadio" GroupName="Mode" Checked="Mode_Changed"
+                                 Content="{Binding [Mode_Advanced], Source={x:Static local:Lang.Current}}" />
+                </WrapPanel>
                 <StackPanel x:Name="AdvancedPanel" Margin="0,8,0,0">
-                    <TextBlock Text="Çekirdek başına sıcaklık, MHz, Watt, fan gibi her sensörü ekleyebilirsin."
-                               TextWrapping="Wrap" Opacity="0.7" />
+                    <TextBlock Text="{Binding [Mode_AdvHint], Source={x:Static local:Lang.Current}}" TextWrapping="Wrap" Opacity="0.7" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Sensörleri seç…" Click="Sensors_Click" />
-                        <TextBlock x:Name="SensorCount" VerticalAlignment="Center" Margin="10,0,0,0" Opacity="0.7" />
+                        <Button Content="{Binding [Btn_Sensors], Source={x:Static local:Lang.Current}}" Click="Sensors_Click" />
+                        <TextBlock x:Name="SensorCount" VerticalAlignment="Center" Margin="10,0,0,0" Opacity="0.7" TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>

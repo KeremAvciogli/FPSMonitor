@@ -17,6 +17,8 @@ public class Settings
     public bool Vram { get; set; } = true;
     public bool Ram { get; set; } = true;
     public ShowMode Show { get; set; } = ShowMode.Game;
+    /// <summary>UI language code (en, tr, ...); null = follow the Windows display language.</summary>
+    public string? Language { get; set; }
     public double FontSize { get; set; } = 15;
     public bool Advanced { get; set; }
     public List<string> AdvancedSensors { get; set; } = [];

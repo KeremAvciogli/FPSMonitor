@@ -24,7 +24,7 @@ public static class Autostart
         try
         {
             if (Schtasks($"/create /f /tn {TaskName} /xml \"{xml}\"") != 0)
-                throw new InvalidOperationException("Zamanlanmış görev oluşturulamadı.");
+                throw new InvalidOperationException(Lang.Current["Err_Autostart"]);
         }
         finally { File.Delete(xml); }
     }

@@ -28,18 +28,35 @@ UninstallDisplayName=FPSMonitor
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Pick the Windows display language automatically; ask only when it is not one of ours.
+ShowLanguageDialog=auto
 ; Ask to close a running FPSMonitor before installing over it or uninstalling it.
 AppMutex=FPSMonitor.SingleInstance
 CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+; English first: it is the fallback for Windows languages not listed here (e.g. Chinese).
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "portuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [CustomMessages]
-turkish.PawnIoStatus=PawnIO sürücüsü kuruluyor...
 english.PawnIoStatus=Installing the PawnIO driver...
+turkish.PawnIoStatus=PawnIO sürücüsü kuruluyor...
+german.PawnIoStatus=PawnIO-Treiber wird installiert...
+spanish.PawnIoStatus=Instalando el controlador PawnIO...
+french.PawnIoStatus=Installation du pilote PawnIO...
+italian.PawnIoStatus=Installazione del driver PawnIO...
+portuguese.PawnIoStatus=Instalando o driver PawnIO...
+russian.PawnIoStatus=Установка драйвера PawnIO...
+japanese.PawnIoStatus=PawnIO ドライバーをインストールしています...
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
