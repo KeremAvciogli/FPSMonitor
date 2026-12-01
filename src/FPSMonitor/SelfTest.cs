@@ -83,6 +83,8 @@ public static class SelfTest
         fps.Start(Session);
         for (int i = 0; i < seconds * 10 && !fps.HeaderSeen; i++) Thread.Sleep(100);
         if (fps.HeaderSeen) Thread.Sleep(1000); // let a few frame rows arrive
+        if (!fps.HeaderSeen && fps.Running) // PresentMon prints its header only once something draws frames
+            return new(name, Result.Skip, "ekranda kare üreten uygulama yok");
         if (!fps.HeaderSeen)
             return new(name, Result.Fail, $"{seconds} sn içinde çıktı gelmedi" + (admin ? "" : " (yönetici değil; ETW yönetici ister)"));
         return new(name, Result.Pass, $"çıktı geldi, {fps.FrameRows} kare satırı okundu");

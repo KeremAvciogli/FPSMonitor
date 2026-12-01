@@ -145,16 +145,22 @@ public class ShortcutTests
 
 public class FpsSourceTests
 {
-    const string Header = "Application,ProcessID,SwapChainAddress,PresentRuntime,MsBetweenPresents,MsInPresentAPI";
+    // PresentMon 2.6 stdout header, cut after the last column FpsSource reads
+    const string Header = "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,"
+        + "TimeInMs,MsBetweenSimulationStart,MsBetweenPresents,MsBetweenDisplayChange,MsInPresentAPI,MsRenderPresentLatency,MsUntilDisplayed,CPUStartTimeInMs";
+
+    // ms = MsBetweenPresents, t = CPUStartTimeInMs (PresentMon's clock: ms since its capture started)
+    static string Row(int pid, object ms, object t) =>
+        FormattableString.Invariant($"game.exe,{pid},0x1,DXGI,0,0,1,Hardware: Independent Flip,0,NA,{ms},{ms},0.04,0.5,0.5,{t}");
 
     [Fact]
-    public void Averages_frames_of_last_second_per_process()
+    public void Averages_frames_per_process()
     {
         var f = new FpsSource();
         f.OnLine(Header, 0);
-        f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 100);
-        f.OnLine("game.exe,42,0x1,DXGI,20.0,0.1", 200);
-        f.OnLine("other.exe,7,0x2,DXGI,5.0,0.1", 200);
+        f.OnLine(Row(42, 10.0, 100.0), 100);
+        f.OnLine(Row(42, 20.0, 120.0), 200);
+        f.OnLine(Row(7, 5.0, 120.0), 200);
         var r = f.Get(42, 300);
         Assert.NotNull(r);
         Assert.Equal(15.0, r.Value.Ms, 3);
@@ -163,24 +169,58 @@ public class FpsSourceTests
     }
 
     [Fact]
-    public void Old_frames_expire_and_dead_processes_are_forgotten()
+    public void Window_is_the_last_half_second_of_PresentMon_time_not_of_arrival()
+    {
+        // One burst carries a second at 30 FPS, then a second at 60 FPS: only the newest half second counts.
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        for (int k = 0; k < 30; k++) f.OnLine(Row(42, 1000.0 / 30, k * 1000.0 / 30), 2000);
+        for (int k = 0; k < 60; k++) f.OnLine(Row(42, 1000.0 / 60, 1000 + k * 1000.0 / 60), 2000);
+        Assert.Equal(60, f.Get(42, 2000)!.Value.Fps, 1);
+    }
+
+    [Theory]
+    [InlineData(450)]
+    [InlineData(60)]
+    public void Fps_never_goes_blank_when_rows_arrive_in_one_second_bursts(int fps)
+    {
+        const long Burst = 1006; // measured: the pipe hands over rows about once a second, longest gap 1006 ms
+        double frameMs = 1000.0 / fps;
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        int k = 0;
+        long sent = 0;
+        for (long now = 0; now <= 10_000; now += 250) // the app reads FPS every 250 ms
+        {
+            for (; sent + Burst <= now; sent += Burst) // deliver every burst that is due
+                for (; k * frameMs < sent + Burst; k++) f.OnLine(Row(42, frameMs, k * frameMs), sent + Burst);
+            var r = f.Get(42, now);
+            if (now < Burst) { Assert.Null(r); continue; }
+            Assert.True(r.HasValue, $"blank at {now} ms");
+            Assert.Equal(fps, r.Value.Fps, 1);
+        }
+    }
+
+    [Fact]
+    public void Fps_is_blank_only_after_two_seconds_without_rows()
     {
         var f = new FpsSource();
         f.OnLine(Header, 0);
-        f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 100);
-        f.OnLine("old.exe,7,0x2,DXGI,10.0,0.1", 100);
-        Assert.Null(f.Get(42, 1200));
-        Assert.Equal(0, f.TrackedProcesses);
+        f.OnLine(Row(42, 2.0, 100.0), 1000);
+        Assert.NotNull(f.Get(42, 2999)); // the last value stays until the next burst
+        Assert.Null(f.Get(42, 3000));
+        Assert.Equal(0, f.TrackedProcesses); // a process that stopped drawing is forgotten
     }
 
     [Fact]
     public void Ignores_rows_before_header_and_bad_values()
     {
         var f = new FpsSource();
-        f.OnLine("game.exe,42,0x1,DXGI,10.0,0.1", 0); // no header yet
-        f.OnLine(Header.ToLowerInvariant(), 0);      // header match is case-insensitive (v1 uses msBetweenPresents)
-        f.OnLine("game.exe,42,0x1,DXGI,NA,0.1", 10);
-        f.OnLine("game.exe,42,0x1,DXGI,8.0,0.1", 20);
+        f.OnLine(Row(42, 10.0, 0.0), 0);        // no header yet
+        f.OnLine(Header.ToLowerInvariant(), 0); // header match is case-insensitive
+        f.OnLine(Row(42, "NA", 10.0), 10);
+        f.OnLine(Row(42, 9.0, "NA"), 15);
+        f.OnLine(Row(42, 8.0, 20.0), 20);
         Assert.Equal(8.0, f.Get(42, 30)!.Value.Ms, 3);
     }
 }
