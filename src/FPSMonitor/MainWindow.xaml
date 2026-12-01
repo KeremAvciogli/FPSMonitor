@@ -15,13 +15,13 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="MinHeight" Value="28" />
         </Style>
     </Window.Resources>
 
-    <DockPanel Margin="24,20">
+    <DockPanel Margin="24,12">
         <!-- Header: what the app is doing right now, and the language picker -->
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <ComboBox x:Name="LanguageBox" DockPanel.Dock="Right" VerticalAlignment="Top" MinWidth="130"
                       SelectionChanged="Language_Changed"
                       ToolTip="{Binding [Language], Source={x:Static local:Lang.Current}}"
@@ -41,7 +41,7 @@
         </DockPanel>
 
         <!-- Footer: overlay look (background, text colour) and the version -->
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Opacity="0.6" Margin="12,0,0,0" />
             <WrapPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding [Opt_Background], Source={x:Static local:Lang.Current}}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -67,7 +67,7 @@
             <StackPanel Grid.Column="0">
                 <TextBlock Text="{Binding [Pos_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding [Pos_Hint], Source={x:Static local:Lang.Current}}"
-                           Opacity="0.7" Margin="0,2,0,10" TextWrapping="Wrap" />
+                           Opacity="0.7" Margin="0,2,0,6" TextWrapping="Wrap" />
                 <Border CornerRadius="8" Background="#1C1F24" BorderBrush="#3A3F47" BorderThickness="2"
                         ClipToBounds="True">
                     <Viewbox Stretch="Uniform">
@@ -82,19 +82,19 @@
                         </Canvas>
                     </Viewbox>
                 </Border>
-                <WrapPanel Margin="0,10,0,0">
+                <WrapPanel Margin="0,8,0,0">
                     <Button Content="{Binding [Pos_TL], Source={x:Static local:Lang.Current}}" Tag="0,0" Click="Preset_Click" Margin="0,0,6,6" />
                     <Button Content="{Binding [Pos_TC], Source={x:Static local:Lang.Current}}" Tag="0.5,0" Click="Preset_Click" Margin="0,0,6,6" />
                     <Button Content="{Binding [Pos_TR], Source={x:Static local:Lang.Current}}" Tag="1,0" Click="Preset_Click" Margin="0,0,6,6" />
                     <Button Content="{Binding [Pos_BL], Source={x:Static local:Lang.Current}}" Tag="0,1" Click="Preset_Click" Margin="0,0,6,6" />
                     <Button Content="{Binding [Pos_BR], Source={x:Static local:Lang.Current}}" Tag="1,1" Click="Preset_Click" Margin="0,0,6,6" />
+                    <ToggleButton x:Name="DragToggle" Checked="Drag_Changed" Unchecked="Drag_Changed" Margin="0,0,6,6"
+                                  Content="{Binding [Btn_Drag], Source={x:Static local:Lang.Current}}"
+                                  ToolTip="{Binding [Tip_Drag], Source={x:Static local:Lang.Current}}" />
                 </WrapPanel>
-                <ToggleButton x:Name="DragToggle" HorizontalAlignment="Left" Checked="Drag_Changed" Unchecked="Drag_Changed"
-                              Content="{Binding [Btn_Drag], Source={x:Static local:Lang.Current}}"
-                              ToolTip="{Binding [Tip_Drag], Source={x:Static local:Lang.Current}}" />
-                <CheckBox IsChecked="{Binding EdgeGap}" Margin="0,10,0,0"
+                <CheckBox IsChecked="{Binding EdgeGap}"
                           Content="{Binding [Opt_EdgeGap], Source={x:Static local:Lang.Current}}" />
-                <TextBlock Text="{Binding [Show_Title], Source={x:Static local:Lang.Current}}" Margin="0,12,0,2" />
+                <TextBlock Text="{Binding [Show_Title], Source={x:Static local:Lang.Current}}" Margin="0,6,0,0" />
                 <WrapPanel>
                     <RadioButton x:Name="ShowGameRadio" GroupName="Show" Checked="Show_Changed" Margin="0,0,16,0"
                                  Content="{Binding [Show_Game], Source={x:Static local:Lang.Current}}" />
@@ -106,19 +106,11 @@
                 <CheckBox x:Name="AutostartBox" Checked="Autostart_Changed" Unchecked="Autostart_Changed"
                           Content="{Binding [Opt_Autostart], Source={x:Static local:Lang.Current}}" />
 
-                <TextBlock Text="{Binding [FontSize], Source={x:Static local:Lang.Current}}" Margin="0,14,0,2" />
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Width="30" TextAlignment="Right" VerticalAlignment="Center"
-                               Text="{Binding Value, ElementName=SizeSlider, StringFormat={}{0:0}}" />
-                    <Slider x:Name="SizeSlider" Minimum="10" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True"
-                            Value="{Binding FontSize}" ValueChanged="Size_Changed"
-                            AutomationProperties.Name="{Binding [FontSize], Source={x:Static local:Lang.Current}}" />
-                </DockPanel>
             </StackPanel>
 
             <!-- What to show -->
             <StackPanel Grid.Column="2">
-                <TextBlock Text="{Binding [Metrics_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding [Metrics_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
                 <CheckBox IsChecked="{Binding Fps}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="FPS" /></StackPanel>
                 </CheckBox>
@@ -144,20 +136,29 @@
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#CE93D8" /><TextBlock Text="RAM" /></StackPanel>
                 </CheckBox>
 
-                <TextBlock Text="{Binding [Mode_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,18,0,6" />
+                <TextBlock Text="{Binding [Mode_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0" />
                 <WrapPanel>
                     <RadioButton x:Name="StandardRadio" GroupName="Mode" Checked="Mode_Changed" Margin="0,0,16,0"
                                  Content="{Binding [Mode_Standard], Source={x:Static local:Lang.Current}}" />
                     <RadioButton x:Name="AdvancedRadio" GroupName="Mode" Checked="Mode_Changed"
                                  Content="{Binding [Mode_Advanced], Source={x:Static local:Lang.Current}}" />
                 </WrapPanel>
-                <StackPanel x:Name="AdvancedPanel" Margin="0,8,0,0">
+                <StackPanel x:Name="AdvancedPanel" Margin="0,4,0,0">
                     <TextBlock Text="{Binding [Mode_AdvHint], Source={x:Static local:Lang.Current}}" TextWrapping="Wrap" Opacity="0.7" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="{Binding [Btn_Sensors], Source={x:Static local:Lang.Current}}" Click="Sensors_Click" />
-                        <TextBlock x:Name="SensorCount" VerticalAlignment="Center" Margin="10,0,0,0" Opacity="0.7" TextWrapping="Wrap" />
-                    </StackPanel>
+                    <!-- Count under the button: long translations (de) do not fit beside it -->
+                    <Button Content="{Binding [Btn_Sensors], Source={x:Static local:Lang.Current}}" Click="Sensors_Click"
+                            HorizontalAlignment="Left" Margin="0,6,0,0" />
+                    <TextBlock x:Name="SensorCount" Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap" />
                 </StackPanel>
+
+                <TextBlock Text="{Binding [FontSize], Source={x:Static local:Lang.Current}}" Margin="0,10,0,0" />
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Width="30" TextAlignment="Right" VerticalAlignment="Center"
+                               Text="{Binding Value, ElementName=SizeSlider, StringFormat={}{0:0}}" />
+                    <Slider x:Name="SizeSlider" Minimum="10" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding FontSize}" ValueChanged="Size_Changed"
+                            AutomationProperties.Name="{Binding [FontSize], Source={x:Static local:Lang.Current}}" />
+                </DockPanel>
             </StackPanel>
         </Grid>
     </DockPanel>
