@@ -197,7 +197,7 @@ public sealed class Lang : INotifyPropertyChanged
             "Iniciar em segundo plano com o Windows", "Запускать в фоне вместе с Windows",
             "随 Windows 在后台启动", "Windows 起動時にバックグラウンドで開始"],
         ["Opt_Hotkey"] = [
-            "Show / hide shortcut", "Göster / gizle kısayolu", "Tastenkürzel ein-/ausblenden", "Atajo mostrar / ocultar",
+            "Show / hide shortcut", "Göster / gizle kısayolu", "Kürzel ein-/ausblenden", "Atajo mostrar / ocultar",
             "Raccourci afficher / masquer", "Scorciatoia mostra / nascondi", "Atalho mostrar / ocultar",
             "Сочетание показать / скрыть", "显示 / 隐藏快捷键", "表示 / 非表示のショートカット"],
         ["Tip_Hotkey"] = [
