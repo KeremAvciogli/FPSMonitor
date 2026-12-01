@@ -131,6 +131,20 @@ public sealed class Lang : INotifyPropertyChanged
         ["Btn_Installing"] = [
             "Installing…", "Kuruluyor…", "Wird installiert…", "Instalando…", "Installation…", "Installazione…",
             "Instalando…", "Установка…", "正在安装…", "インストール中…"],
+        ["Btn_Updating"] = [
+            "Updating…", "Güncelleniyor…", "Wird aktualisiert…", "Actualizando…", "Mise à jour…", "Aggiornamento…",
+            "Atualizando…", "Обновление…", "正在更新…", "更新中…"],
+        ["Msg_PawnIoRestart"] = [
+            "PawnIO was updated. It takes effect after a restart.",
+            "PawnIO güncellendi. Yeniden başlatınca etkinleşir.",
+            "PawnIO wurde aktualisiert. Wirksam nach einem Neustart.",
+            "PawnIO se actualizó. Se aplicará al reiniciar.",
+            "PawnIO a été mis à jour. Effectif après un redémarrage.",
+            "PawnIO è stato aggiornato. Sarà attivo dopo il riavvio.",
+            "O PawnIO foi atualizado. Entra em vigor após reiniciar.",
+            "PawnIO обновлён. Изменения вступят в силу после перезагрузки.",
+            "PawnIO 已更新。重启后生效。",
+            "PawnIO を更新しました。再起動後に有効になります。"],
         ["Msg_PawnIoFailed"] = [
             "PawnIO could not be installed. Its download page is opening in your browser.",
             "PawnIO kurulamadı. Kurulum sayfası tarayıcıda açılıyor.",

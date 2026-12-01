@@ -153,9 +153,11 @@ public partial class App : Application
                 {
                     lock (hwLock)
                     {
-                        if (hw == null) return; // app is exiting
-                        hw.Update(latest?.Snap.GpuId, s.Advanced ? s.AdvancedSensors : []);
-                        latest = new Readings(hw.Read(), Extras());
+                        if (hw != null) // null while a PawnIO update runs, and after exit
+                        {
+                            hw.Update(latest?.Snap.GpuId, s.Advanced ? s.AdvancedSensors : []);
+                            latest = new Readings(hw.Read(), Extras());
+                        }
                     }
                 }
                 catch (Exception ex) { Log.Error(ex, "sensors"); }
@@ -192,30 +194,47 @@ public partial class App : Application
     /// Installs (or, for a version older than 2.1.0, upgrades) the PawnIO driver with winget,
     /// then reopens the sensors so CPU temperature appears without a restart.
     /// </summary>
-    public void InstallPawnIo(bool update, Action<bool> done)
+    public void InstallPawnIo(bool update, Action<PawnIoResult> done)
     {
-        Task.Run(() =>
-        {
-            try
-            {
-                using var p = Process.Start(new ProcessStartInfo("winget",
-                    $"{(update ? "upgrade" : "install")} namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements")
-                { UseShellExecute = false, CreateNoWindow = true })!;
-                p.WaitForExit();
-                return p.ExitCode == 0;
-            }
-            catch { return false; } // winget missing
-        }).ContinueWith(t =>
+        Task.Run(() => update
+            ? PawnIo.Update(() => SetHardware(null), () => Winget("upgrade"), () => SetHardware(new HardwareSource()))
+            : Winget("install") == 0 ? PawnIoResult.Ok : PawnIoResult.Failed
+        ).ContinueWith(t =>
         {
             pawnIo = PawnIo.Current().State;
-            lock (hwLock)
-            {
-                hw!.Dispose();
-                hw = new HardwareSource();
-            }
-            if (!t.Result) Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true });
+            if (!update)
+                lock (hwLock)
+                {
+                    hw!.Dispose();
+                    hw = new HardwareSource();
+                }
+            if (t.Result == PawnIoResult.Failed) Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true });
             done(t.Result);
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    static int Winget(string verb)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("winget",
+                $"{verb} namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements")
+            { UseShellExecute = false, CreateNoWindow = true })!;
+            p.WaitForExit();
+            return p.ExitCode;
+        }
+        catch { return -1; } // winget missing
+    }
+
+    /// <summary>Swaps the sensor source; sensors show empty until the next read (or while it is null).</summary>
+    void SetHardware(HardwareSource? next)
+    {
+        lock (hwLock)
+        {
+            hw?.Dispose();
+            hw = next;
+            latest = null;
+        }
     }
 
     string ProcessName(int pid)
@@ -275,7 +294,8 @@ public partial class App : Application
         if (sensorsWindow != null) { sensorsWindow.Activate(); return; }
         lock (hwLock)
         {
-            hw!.Update(null, []); // full update: normal polls skip GPUs that are not shown
+            if (hw == null) return; // closed while PawnIO is being updated
+            hw.Update(null, []); // full update: normal polls skip GPUs that are not shown
             sensorsWindow = new SensorsWindow(hw, s) { Owner = main };
         }
         sensorsWindow.Closed += (_, _) => sensorsWindow = null;
@@ -296,7 +316,7 @@ public partial class App : Application
         lock (hwLock)
         {
             hw?.Dispose();
-            hw = null; // stops the sensor thread
+            hw = null; // the sensor thread stops reading
         }
         mutex?.Dispose();
         base.OnExit(e);

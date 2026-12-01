@@ -126,13 +126,15 @@ public partial class MainWindow : Window
     {
         bool update = offer == PawnIoState.Outdated;
         PawnIoButton.IsEnabled = false;
-        PawnIoButton.Content = Lang.Current["Btn_Installing"]; // replaces the binding until done
-        app.InstallPawnIo(update, ok =>
+        PawnIoButton.Content = Lang.Current[update ? "Btn_Updating" : "Btn_Installing"]; // replaces the binding until done
+        app.InstallPawnIo(update, r =>
         {
             PawnIoButton.IsEnabled = true;
             BindPawnIoButton();
-            if (!ok) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoUpdateFailed" : "Msg_PawnIoFailed"], "FPSMonitor",
+            if (r == PawnIoResult.Failed) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoUpdateFailed" : "Msg_PawnIoFailed"], "FPSMonitor",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+            else if (r == PawnIoResult.RestartNeeded) MessageBox.Show(this, Lang.Current["Msg_PawnIoRestart"], "FPSMonitor",
+                MessageBoxButton.OK, MessageBoxImage.Information);
         });
     }
 

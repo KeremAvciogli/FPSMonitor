@@ -548,4 +548,24 @@ public class PawnIoTests
         Assert.Equal(@"C:\PawnIO\PawnIO.sys", PawnIo.DriverPath(@"\??\C:\PawnIO\PawnIO.sys"));
         Assert.Null(PawnIo.DriverPath(null));
     }
+
+    [Theory]
+    [InlineData(0, PawnIoResult.Ok)]
+    [InlineData(-1978334967, PawnIoResult.RestartNeeded)] // 0x8A150109 INSTALL_REBOOT_REQUIRED_TO_FINISH
+    [InlineData(-1978334966, PawnIoResult.Failed)]        // 0x8A15010A INSTALL_REBOOT_REQUIRED_FOR_INSTALL: nothing installed
+    [InlineData(1, PawnIoResult.Failed)]
+    [InlineData(-1, PawnIoResult.Failed)]                 // winget missing
+    public void Winget_exit_code_is_classified(int code, PawnIoResult expected) => Assert.Equal(expected, PawnIo.Result(code));
+
+    [Theory]
+    [InlineData(0, PawnIoResult.Ok)]
+    [InlineData(-1978334967, PawnIoResult.RestartNeeded)]
+    [InlineData(1, PawnIoResult.Failed)]
+    public void Update_closes_sensors_before_winget_and_reopens_them_after(int code, PawnIoResult expected)
+    {
+        var log = new List<string>();
+        var r = PawnIo.Update(() => log.Add("close"), () => { log.Add("winget"); return code; }, () => log.Add("reopen"));
+        Assert.Equal(["close", "winget", "reopen"], log);
+        Assert.Equal(expected, r);
+    }
 }

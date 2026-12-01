@@ -6,6 +6,8 @@ namespace FPSMonitor;
 
 public enum PawnIoState { NotInstalled, UpToDate, Outdated, Unknown }
 
+public enum PawnIoResult { Ok, RestartNeeded, Failed }
+
 /// <summary>What the system says about PawnIO. <see cref="DriverFileVersion"/> is read only when needed.</summary>
 public sealed record PawnIoProbe(bool UninstallKey, string? DisplayVersion, bool Service, Func<string?> DriverFileVersion);
 
@@ -40,6 +42,28 @@ public static class PawnIo
     };
 
     static PawnIoState Classify(Version v) => v >= Minimum ? PawnIoState.UpToDate : PawnIoState.Outdated;
+
+    /// <summary>winget's APPINSTALLER_CLI_ERROR_INSTALL_REBOOT_REQUIRED_TO_FINISH: installed, active after a restart.</summary>
+    public const int RebootRequiredToFinish = unchecked((int)0x8A150109);
+
+    public static PawnIoResult Result(int wingetExitCode) => wingetExitCode switch
+    {
+        0 => PawnIoResult.Ok,
+        RebootRequiredToFinish => PawnIoResult.RestartNeeded,
+        _ => PawnIoResult.Failed,
+    };
+
+    /// <summary>
+    /// The sensors keep the PawnIO driver open, so the installer could not replace it:
+    /// close them first, run winget, then reopen them whatever winget returned.
+    /// </summary>
+    public static PawnIoResult Update(Action closeSensors, Func<int> winget, Action reopenSensors)
+    {
+        closeSensors();
+        var result = Result(winget());
+        reopenSensors();
+        return result;
+    }
 
     /// <summary>"2.2.0.0", "2.0.1" and "2.1" all compare as major.minor.build.</summary>
     public static Version? Parse(string? s) =>
