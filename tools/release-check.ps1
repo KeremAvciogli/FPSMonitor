@@ -161,12 +161,24 @@ Check 'e) Bozuk ayar dosyası (geçici APPDATA)' {
 }
 
 Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler, sonra 60 sn ölçer).' -ForegroundColor Yellow
-Check 'f) --fpsprobe 60: "--" oranı %0' {
-    Remove-Item "$data\fpsprobe.txt" -ErrorAction SilentlyContinue
+# Measured while the installed app runs, so its overlay is in the screenshot; the probe uses its own ETW session.
+Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0' {
+    $shot = "$root\dist\fpsprobe-$version.png"
+    Remove-Item "$data\fpsprobe.txt", "$data\fpsprobe.png", $shot -ErrorAction SilentlyContinue
+    $script:app = Start-App ''
+    if (-not (WaitFor { (PresentMons).Count -gt 0 } 15)) { return $false, 'uygulamanın PresentMon''u 15 sn içinde başlamadı' }
+    $appPm = (PresentMons).Id
     $p = Start-App '--fpsprobe 60'
     if (-not $p.WaitForExit(240000)) { $p.Kill(); return $false, '4 dk içinde bitmedi' }
-    $lines = Get-Content "$data\fpsprobe.txt" -Encoding UTF8 | Select-Object -Skip 1
-    return ($p.ExitCode -eq 0), ($lines -join '; ')
+    # Every PresentMon of the app still runs and its session is still there.
+    $kept = @(Get-Process -Id $appPm -ErrorAction SilentlyContinue).Count -eq @($appPm).Count -and ((Sessions) -contains 'FPSMonitor')
+    (Start-App '--quit').WaitForExit()
+    $closed = $script:app.WaitForExit(15000)
+    if (Test-Path "$data\fpsprobe.png") { Copy-Item "$data\fpsprobe.png" $shot }
+    $lines = Get-Content "$data\fpsprobe.txt" -Encoding UTF8 | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^Ekran görüntüsü' }
+    $shotText = if (Test-Path $shot) { $shot } else { 'alınmadı' }
+    return ($p.ExitCode -eq 0 -and $kept -and $closed),
+        "$($lines -join '; '); uygulamanın PresentMon'u ve oturumu yerinde: $kept; ekran görüntüsü: $shotText"
 }
 
 if ($wasRunning) { Start-App '--tray' | Out-Null }
