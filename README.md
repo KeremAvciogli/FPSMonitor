@@ -41,7 +41,7 @@ CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs 
 - Old **exclusive fullscreen** games (some DX9 titles) may draw over the overlay. Borderless/windowed and most modern fullscreen games work.
 - FPS is captured with Microsoft ETW via PresentMon. Nothing is injected into the game, so the app is anti-cheat safe. PawnIO is a signed kernel driver; very strict anti-cheats may still react to drivers.
 - A game is any app in front that keeps drawing (10+ FPS) and is not a known desktop app (browsers, Discord, Steam, Office, editors...). An unlisted app that animates constantly may be treated as a game.
-- The exe is not code-signed, so Windows SmartScreen may warn on first run ("More info" → "Run anyway").
+- The exe is not code-signed yet, so Windows SmartScreen may warn on first run ("More info" → "Run anyway"). See the [code signing policy](CODE_SIGNING.md).
 
 ## Sorun bildirme / Reporting problems
 Bir hata olursa ayrıntılar `%APPDATA%\FPSMonitor\error.log` dosyasına yazılır; bu dosyayı gönder (Win+R → `%APPDATA%\FPSMonitor`).
@@ -112,7 +112,9 @@ Requires the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isdl.php).
 ```
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
-Runs the tests and builds `dist/FPSMonitor-Setup-<version>.exe` (version from `src/FPSMonitor/FPSMonitor.csproj`).
+Runs the tests and builds `dist/FPSMonitor-Setup-<version>.exe` and its `.sha256` (version from `src/FPSMonitor/FPSMonitor.csproj`).
+Releases: a `v*` tag makes GitHub Actions run the same `build.ps1` and upload the setup to a draft release;
+check it with `tools\release-check.ps1 -Tag <tag>`, then publish the draft by hand.
 
 The tests also draw every window in all 10 languages to `tests/FPSMonitor.Tests/bin/Debug/net10.0-windows/screenshots/`
 and fail if the settings window is taller than a 768p screen or a label is cut off.

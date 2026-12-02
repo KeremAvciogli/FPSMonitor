@@ -1,15 +1,25 @@
-﻿# Builds everything into dist\: runs the tests, publishes the single-file exe, then makes the installer.
-# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File build.ps1 [-SelfTest]
-#   -SelfTest  after publishing, run "FPSMonitor.exe --selftest" (asks for admin through UAC), print its
-#              report and stop if any check failed. Off by default because it needs that UAC approval.
-param([switch]$SelfTest)
+﻿# Builds everything into dist\: runs the tests, publishes the single-file exe, makes the installer and its SHA256.
+# Used as is by the release workflow (.github/workflows/release.yml), so a local build and a release run the same steps.
+# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File build.ps1 [-SelfTest] [-InstallInnoSetup]
+#   -SelfTest          after publishing, run "FPSMonitor.exe --selftest" (asks for admin through UAC), print its
+#                      report and stop if any check failed. Off by default because it needs that UAC approval.
+#   -InstallInnoSetup  install Inno Setup 6 with Chocolatey when it is missing (the release workflow uses this).
+param([switch]$SelfTest, [switch]$InstallInnoSetup)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 $version = ([xml](Get-Content src\FPSMonitor\FPSMonitor.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
+function Find-Iscc {
+    @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+$iscc = Find-Iscc
+if (-not $iscc -and $InstallInnoSetup) {
+    choco install innosetup -y --no-progress
+    if ($LASTEXITCODE) { throw 'choco install innosetup failed' }
+    $iscc = Find-Iscc
+}
 if (-not $iscc) { throw 'Inno Setup 6 not found. Install it from https://jrsoftware.org/isdl.php' }
 
 dotnet test
@@ -36,4 +46,8 @@ if ($SelfTest) {
 & $iscc /Q "/DAppVer=$version" installer\FPSMonitor.iss
 if ($LASTEXITCODE) { throw 'Installer build failed' }
 
-Write-Host "dist\FPSMonitor-Setup-$version.exe"
+$setup = "dist\FPSMonitor-Setup-$version.exe"
+$hash = (Get-FileHash $setup).Hash
+"$hash  FPSMonitor-Setup-$version.exe" | Set-Content "$setup.sha256" -Encoding ASCII
+Write-Host $setup
+Write-Host "SHA256 $hash"

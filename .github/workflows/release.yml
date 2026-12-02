@@ -1,0 +1,46 @@
+name: Release
+
+# A v* tag builds the installer with build.ps1 and puts it, with its SHA256, into a DRAFT release.
+# The draft is never published here: check it with tools\release-check.ps1 -Tag <tag>, then publish it by hand.
+# A tag with a suffix (v1.5.0-rc1, v0.0.0-ci) is a test build: allowed to differ from the csproj version, marked pre-release.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build (tests, publish, installer, SHA256)
+        run: .\build.ps1 -InstallInnoSetup
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          $setup = Get-Item dist\FPSMonitor-Setup-*.exe
+          $version = $setup.BaseName -replace '^FPSMonitor-Setup-'
+          $test = $env:TAG -like '*-*'
+          if ($env:TAG -ne "v$version" -and -not $test) { throw "Tag $env:TAG does not match the csproj version $version" }
+
+          # Notes = that version's changelog in README.md, relative links made absolute for the release page.
+          $readme = Get-Content README.md -Raw -Encoding UTF8
+          $m = [regex]::Match($readme, "(?ms)^### $([regex]::Escape($version))\r?\n(.*?)(?=^##)")
+          if (-not $m.Success) { throw "README.md has no changelog for $version" }
+          $notes = $m.Groups[1].Value.Trim() -replace '\]\((?!https?://|#)([^)]+)\)', "](https://github.com/$env:REPO/blob/$env:TAG/`$1)"
+          $hash = (Get-Content "$($setup.FullName).sha256").Split(' ')[0] # written by build.ps1
+          "$notes`n`nSHA256 ($($setup.Name)): $hash`n`nWindows SmartScreen ilk çalıştırmada uyarabilir: Ek bilgi → Yine de çalıştır" |
+              Set-Content notes.md -Encoding utf8
+
+          gh release create $env:TAG $setup.FullName "$($setup.FullName).sha256" --draft --verify-tag `
+              --title "FPSMonitor $version" --notes-file notes.md "--prerelease=$test"

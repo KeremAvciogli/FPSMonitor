@@ -1,22 +1,43 @@
-﻿# Release check: installs dist\FPSMonitor-Setup-<version>.exe silently and checks the installed app.
+﻿# Release check: installs a setup silently and checks the installed app.
 # Usage (from the repo root, with a game open in a window):
-#   powershell -ExecutionPolicy Bypass -File tools\release-check.ps1
-# Asks for admin once (UAC), then writes dist\release-check-<version>.txt with Geçti/Kaldı per check.
+#   powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 [-Tag <tag> | -Setup <path>]
+#   (none)  checks dist\FPSMonitor-Setup-<csproj version>.exe
+#   -Tag    downloads the setup of that tag's GitHub release (drafts too) with gh into dist\<tag>\ and checks it
+#   -Setup  checks the given setup file
+# Asks for admin once (UAC), then writes dist\release-check-<version or tag>.txt with Geçti/Kaldı per check;
+# its first line is the SHA256 of the tested setup.
 # The real settings file is only read (a broken one is tried in a throwaway APPDATA). Exit code = failed checks.
+param([string]$Tag, [string]$Setup)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = ([xml](Get-Content "$root\src\FPSMonitor\FPSMonitor.csproj")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-$report = "$root\dist\release-check-$version.txt"
+if ($Tag -and -not $Setup) {
+    # Downloaded before elevating, with the user's own gh login; the elevated copy gets -Setup.
+    $dl = "$root\dist\$Tag"
+    Remove-Item -Recurse -Force $dl -ErrorAction SilentlyContinue
+    gh release download $Tag --pattern 'FPSMonitor-Setup-*.exe' --dir $dl
+    if ($LASTEXITCODE) { throw "gh release download $Tag failed" }
+    $Setup = (Get-Item "$dl\FPSMonitor-Setup-*.exe").FullName
+}
+if (-not $Setup) {
+    $v = ([xml](Get-Content "$root\src\FPSMonitor\FPSMonitor.csproj")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+    $Setup = "$root\dist\FPSMonitor-Setup-$v.exe"
+}
+$Setup = [IO.Path]::GetFullPath($Setup)
+$version = (Split-Path $Setup -Leaf) -replace '^FPSMonitor-Setup-(.+)\.exe$', '$1'
+$report = "$root\dist\release-check-$(if ($Tag) { $Tag } else { $version }).txt"
 
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Remove-Item $report -ErrorAction SilentlyContinue
-    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
+    $arguments = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Setup', "`"$Setup`""
+    if ($Tag) { $arguments += '-Tag', $Tag }
+    # Not -Wait: it also waits for the FPSMonitor the check restarts at the end, so it would never return.
+    $p = Start-Process powershell.exe -Verb RunAs -PassThru -ArgumentList $arguments
+    $p.WaitForExit()
     if (Test-Path $report) { Get-Content $report -Encoding UTF8 | Write-Host } else { Write-Host "Rapor yazılmadı: $report" }
     exit $p.ExitCode
 }
 
-$setup = "$root\dist\FPSMonitor-Setup-$version.exe"
 $data = "$env:APPDATA\FPSMonitor"
 $settings = "$data\settings.json"
 $log = "$data\error.log"
@@ -183,8 +204,9 @@ Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0' {
 
 if ($wasRunning) { Start-App '--tray' | Out-Null }
 
-$head = "FPSMonitor $version yayın kontrolü  $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
-        "Setup: $(Split-Path $setup -Leaf)  SHA256 $(Hash $setup)", ''
+$from = if ($Tag) { "  ($Tag release'inden indirildi)" }
+$head = "SHA256 $(Hash $setup)  $setup$from",
+        "FPSMonitor $version yayın kontrolü  $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", ''
 $tail = '', "Sonuç: $($counts['Geçti']) geçti, $($counts['Kaldı']) kaldı, $($counts['Atlandı']) atlandı"
 $head + $results + $tail | Set-Content $report -Encoding UTF8
 Write-Host "Rapor: $report"

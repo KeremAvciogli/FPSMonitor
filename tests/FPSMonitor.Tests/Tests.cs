@@ -493,7 +493,7 @@ public class SelfTestTests
     public void Self_test_runs_every_check_and_writes_a_report()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".txt");
-        int failed = SelfTest.Run(path, presentMonSeconds: 1); // test host is not admin: PresentMon is expected to fail
+        int failed = SelfTest.Run(path, presentMonSeconds: 1); // PresentMon passes only as admin (CI runners are, a local run usually not); the count check below holds either way
         var report = File.ReadAllText(path);
         File.Delete(path);
 
