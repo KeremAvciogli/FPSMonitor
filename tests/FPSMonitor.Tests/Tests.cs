@@ -150,8 +150,67 @@ public class FpsSourceTests
         + "TimeInMs,MsBetweenSimulationStart,MsBetweenPresents,MsBetweenDisplayChange,MsInPresentAPI,MsRenderPresentLatency,MsUntilDisplayed,CPUStartTimeInMs";
 
     // ms = MsBetweenPresents, t = CPUStartTimeInMs (PresentMon's clock: ms since its capture started)
-    static string Row(int pid, object ms, object t) =>
-        FormattableString.Invariant($"game.exe,{pid},0x1,DXGI,0,0,1,Hardware: Independent Flip,0,NA,{ms},{ms},0.04,0.5,0.5,{t}");
+    static string Row(int pid, object ms, object t, string chain = "0x1") =>
+        FormattableString.Invariant($"game.exe,{pid},{chain},DXGI,0,0,1,Hardware: Independent Flip,0,NA,{ms},{ms},0.04,0.5,0.5,{t}");
+
+    // Steady frames of process 42's swapchains from `from` to `to` ms, in frame-clock order, each row arriving at its frame time.
+    static void Feed(FpsSource f, double from, double to, params (string Chain, double Fps)[] chains)
+    {
+        var rows = chains.SelectMany(c => Enumerable.Range(0, (int)((to - from) * c.Fps / 1000))
+            .Select(k => (T: from + k * 1000 / c.Fps, c.Chain, Ms: 1000 / c.Fps)));
+        foreach (var r in rows.OrderBy(r => r.T)) f.OnLine(Row(42, r.Ms, r.T, r.Chain), (long)r.T);
+    }
+
+    [Fact]
+    public void Fps_comes_from_the_swapchain_with_the_most_frames()
+    {
+        // e.g. a game drawing at 300 FPS next to a 30 FPS launcher or overlay window in the same process
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        Feed(f, 0, 3000, ("0x1", 30), ("0x2", 300));
+        var r = f.Get(42, 3000)!.Value;
+        Assert.Equal(300, r.Fps, 1);
+        Assert.Equal(1000.0 / 300, r.Ms, 3);
+    }
+
+    [Fact]
+    public void A_new_main_swapchain_takes_over_only_after_leading_for_a_second()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        Feed(f, 0, 1000, ("0xA", 10));
+        Feed(f, 1000, 1990, ("0xA", 10), ("0xB", 300)); // 0xB leads from its first frames on, but not for a second yet
+        Assert.Equal(10, f.Get(42, 1990)!.Value.Fps, 1);
+        Feed(f, 1990, 2100, ("0xA", 10), ("0xB", 300));
+        Assert.Equal(300, f.Get(42, 2100)!.Value.Fps, 1);
+    }
+
+    [Theory]
+    [InlineData("Other", "0x1", "0x2")]      // PresentMon without a SwapChainAddress column
+    [InlineData("SwapChainAddress", "", "")] // column there, values blank
+    public void Without_swapchain_addresses_all_frames_of_the_process_count(string column, string a, string b)
+    {
+        var f = new FpsSource();
+        f.OnLine(Header.Replace("SwapChainAddress", column), 0);
+        Feed(f, 0, 3000, (a, 30), (b, 300));
+        // ~166 frames in the newest half second, 30 and 300 FPS together, as before swapchains were told apart
+        Assert.InRange(f.Get(42, 3000)!.Value.Fps, 160, 170);
+        Assert.Equal(1, f.TrackedSwapChains);
+    }
+
+    [Fact]
+    public void A_swapchain_without_frames_for_two_seconds_is_forgotten()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        Feed(f, 0, 1000, ("0x1", 60), ("0x2", 60));
+        Assert.Equal(2, f.TrackedSwapChains);
+        Feed(f, 1000, 2900, ("0x2", 60)); // 0x1's last frame is not 2 s old yet
+        Assert.Equal(2, f.TrackedSwapChains);
+        Feed(f, 2900, 3100, ("0x2", 60));
+        Assert.Equal(1, f.TrackedSwapChains);
+        Assert.Equal(60, f.Get(42, 3100)!.Value.Fps, 1);
+    }
 
     [Fact]
     public void Averages_frames_per_process()

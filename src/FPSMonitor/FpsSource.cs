@@ -6,15 +6,48 @@ using System.Runtime.InteropServices;
 
 namespace FPSMonitor;
 
-/// <summary>Runs PresentMon (ETW, no injection) and keeps each process's last half second of frame times.</summary>
+/// <summary>Runs PresentMon (ETW, no injection) and keeps each process's recent frame times per swapchain.
+/// FPS comes from the process's main swapchain: the game's, not a launcher or overlay window drawing beside it.</summary>
 public sealed class FpsSource : IDisposable
 {
-    // PresentMon's pipe delivers rows in bursts about a second apart, so the window is measured on PresentMon's own
+    // PresentMon's pipe delivers rows in bursts about a second apart, so the windows are measured on PresentMon's own
     // frame clock (CPUStartTimeInMs) and the value holds between bursts; only a longer silence means no frames.
     const double WindowMs = 500; // short window: FPS reacts within half a second
     const long SilenceMs = 2000; // wall clock without a row for the process before FPS shows "--"
-    readonly Dictionary<int, (Queue<(double T, double Ms)> Frames, long Arrived)> frames = [];
-    int pidCol = -1, msCol = -1, timeCol = -1;
+    const double RankMs = 2000;  // main swapchain = most frames in this much frame-clock time; older frames are dropped
+    const double SwitchMs = 1000, Lead = 1.25; // another swapchain becomes main after leading by 25% for a second
+
+    sealed class ProcessFrames
+    {
+        // Key "" holds every frame when PresentMon gives no swapchain address: FPS then counts all of the process's frames.
+        public readonly Dictionary<string, Queue<(double T, double Ms)>> Chains = [];
+        public string? Main, Rival;
+        public double Newest = double.MinValue, RivalSince;
+        public long Arrived;
+
+        public void Add(string chain, double t, double ms)
+        {
+            if (!Chains.TryGetValue(chain, out var q)) Chains[chain] = q = new();
+            q.Enqueue((t, ms)); // a swapchain's rows come in frame order
+            Newest = Math.Max(Newest, t);
+
+            string? leader = null;
+            int most = 0;
+            foreach (var (key, rows) in Chains)
+            {
+                while (rows.Count > 0 && Newest - rows.Peek().T > RankMs) rows.Dequeue();
+                if (rows.Count == 0) Chains.Remove(key); // stopped drawing 2 s ago (removing while enumerating is allowed)
+                else if (rows.Count > most) (leader, most) = (key, rows.Count);
+            }
+            if (Main == null || !Chains.TryGetValue(Main, out var main)) (Main, Rival) = (leader, null);
+            else if (leader == Main || most <= main.Count * Lead) Rival = null;
+            else if (leader != Rival) (Rival, RivalSince) = (leader, Newest);
+            else if (Newest - RivalSince >= SwitchMs) (Main, Rival) = (leader, null);
+        }
+    }
+
+    readonly Dictionary<int, ProcessFrames> frames = [];
+    int pidCol = -1, msCol = -1, timeCol = -1, chainCol = -1;
     double timeToMs = 1;
     // PresentMon versions name the frame clock differently; the ones without "InMs" count seconds.
     static readonly (string Name, double ToMs)[] TimeColumns = [("CPUStartTimeInMs", 1), ("CPUStartTime", 1000), ("CPUStartTimeInSeconds", 1000)];
@@ -65,7 +98,7 @@ public sealed class FpsSource : IDisposable
             { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true },
         };
         p.OutputDataReceived += (_, e) => { if (e.Data != null) OnLine(e.Data, Environment.TickCount64); };
-        pidCol = msCol = timeCol = -1; // a new process prints its header again
+        pidCol = msCol = timeCol = chainCol = -1; // a new process prints its header again
         HeaderSeen = false;
         MissingColumns = null;
         lock (frames) frames.Clear();  // and starts its frame clock at zero
@@ -98,13 +131,13 @@ public sealed class FpsSource : IDisposable
             || ms <= 0
             || !double.TryParse(cols[timeCol], NumberStyles.Float, CultureInfo.InvariantCulture, out double t)) return;
         t *= timeToMs;
+        string chain = chainCol >= 0 && chainCol < cols.Length ? cols[chainCol].Trim() : "";
 
         lock (frames)
         {
-            var q = frames.TryGetValue(pid, out var known) ? known.Frames : new();
-            q.Enqueue((t, ms));
-            while (t - q.Peek().T > WindowMs) q.Dequeue(); // a process's rows come in frame order
-            frames[pid] = (q, now);
+            if (!frames.TryGetValue(pid, out var p)) frames[pid] = p = new();
+            p.Add(chain, t, ms);
+            p.Arrived = now;
             frameRows++;
         }
         RowRead?.Invoke(pid, t, now);
@@ -117,6 +150,7 @@ public sealed class FpsSource : IDisposable
         int Find(string name) => Array.FindIndex(names, c => c.Equals(name, StringComparison.OrdinalIgnoreCase));
         pidCol = Find("ProcessID");
         msCol = Find("MsBetweenPresents");
+        chainCol = Find("SwapChainAddress"); // optional: without it all of a process's frames count
         timeCol = -1;
         foreach (var (name, toMs) in TimeColumns)
             if ((timeCol = Find(name)) >= 0) { timeToMs = toMs; break; }
@@ -131,7 +165,7 @@ public sealed class FpsSource : IDisposable
         HeaderSeen = true;
     }
 
-    /// <summary>Average FPS and frame time over the process's newest half second of frames, or null if no row came for 2 s.</summary>
+    /// <summary>Average FPS and frame time over the newest half second of the process's main swapchain, or null if no row came for 2 s.</summary>
     public (double Fps, double Ms)? Get(int pid, long now)
     {
         lock (frames)
@@ -139,13 +173,16 @@ public sealed class FpsSource : IDisposable
             // Drop processes that stopped drawing so the map does not grow over days of uptime.
             foreach (var (key, p) in frames.ToList())
                 if (now - p.Arrived >= SilenceMs) frames.Remove(key);
-            if (!frames.TryGetValue(pid, out var known)) return null;
-            double avg = known.Frames.Average(f => f.Ms);
+            if (!frames.TryGetValue(pid, out var known) || known.Main is not { } main) return null;
+            var q = known.Chains[main];
+            double newest = q.Max(f => f.T);
+            double avg = q.Where(f => newest - f.T <= WindowMs).Average(f => f.Ms);
             return (1000 / avg, avg);
         }
     }
 
     public int TrackedProcesses { get { lock (frames) return frames.Count; } }
+    public int TrackedSwapChains { get { lock (frames) return frames.Values.Sum(p => p.Chains.Count); } }
 
     public (double Fps, double Ms)? Get(int pid) => Get(pid, Environment.TickCount64);
 
