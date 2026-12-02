@@ -126,4 +126,5 @@ These need a real screen and a clean PC, so they are not automated:
 
 ## License
 MIT. PresentMon (MIT), LibreHardwareMonitorLib (MPL-2.0) ve diğer bileşenler pakete dahildir; bkz. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 MIT. Bundles PresentMon (MIT), LibreHardwareMonitorLib (MPL-2.0) and other components; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -1,4 +1,4 @@
-# Builds everything into dist\: runs the tests, publishes the single-file exe, then makes the installer.
+﻿# Builds everything into dist\: runs the tests, publishes the single-file exe, then makes the installer.
 # Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File build.ps1 [-SelfTest]
 #   -SelfTest  after publishing, run "FPSMonitor.exe --selftest" (asks for admin through UAC), print its
 #              report and stop if any check failed. Off by default because it needs that UAC approval.
@@ -16,7 +16,10 @@ dotnet test
 if ($LASTEXITCODE) { throw 'Tests failed' }
 
 # No EnableCompressionInSingleFile: it unpacks every assembly into RAM (~290 MB vs ~160 MB).
-Remove-Item -Recurse -Force publish -ErrorAction SilentlyContinue
+if (Test-Path publish) {
+    # A running FPSMonitor.exe from publish\ locks the folder; publish would fail later with a less clear error.
+    try { Remove-Item -Recurse -Force publish } catch { throw 'FPSMonitor açık; kapatıp tekrar deneyin' }
+}
 dotnet publish src\FPSMonitor -c Release -r win-x64 --self-contained -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 if ($LASTEXITCODE) { throw 'Publish failed' }

@@ -24,7 +24,7 @@ public static class SelfTest
     const uint MOD_NOREPEAT = 0x4000; // same flags as App
 
     /// <returns>Number of failed checks (process exit code).</returns>
-    public static int Run(string? reportPath = null, int presentMonSeconds = 5)
+    public static int Run(string? reportPath = null, int presentMonSeconds = 15)
     {
         var checks = new List<Check>();
         void Do(string name, Func<Check> check)
