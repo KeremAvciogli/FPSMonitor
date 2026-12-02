@@ -2,7 +2,8 @@ name: Release
 
 # A v* tag builds the installer with build.ps1 and puts it, with its SHA256, into a DRAFT release.
 # The draft is never published here: check it with tools\release-check.ps1 -Tag <tag>, then publish it by hand.
-# A tag with a suffix (v1.5.0-rc1, v0.0.0-ci) is a test build: allowed to differ from the csproj version, marked pre-release.
+# The tag must be v<csproj Version> (v1.5.0 for 1.5.0), else the job fails without a release.
+# A tag ending in -ci (v0.0.0-ci) is a test build: exempt from that check, marked pre-release.
 
 on:
   push:
@@ -30,7 +31,7 @@ jobs:
         run: |
           $setup = Get-Item dist\FPSMonitor-Setup-*.exe
           $version = $setup.BaseName -replace '^FPSMonitor-Setup-'
-          $test = $env:TAG -like '*-*'
+          $test = $env:TAG -like '*-ci'
           if ($env:TAG -ne "v$version" -and -not $test) { throw "Tag $env:TAG does not match the csproj version $version" }
 
           # Notes = that version's changelog in README.md, relative links made absolute for the release page.

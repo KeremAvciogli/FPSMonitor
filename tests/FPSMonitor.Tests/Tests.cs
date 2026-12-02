@@ -180,6 +180,22 @@ public class FpsSourceTests
     }
 
     [Theory]
+    [InlineData("CPUStartTimeInMs", 1)]
+    [InlineData("CPUStartTime", 1000)]
+    [InlineData("CPUStartTimeInSeconds", 1000)]
+    [InlineData(" cpu Start Time in SECONDS ", 1000)] // case and spaces do not matter
+    public void Every_frame_clock_column_gives_the_right_fps(string column, double unitMs)
+    {
+        // Same frames as the window test: seconds must become ms, or all 90 frames fall in the window (45 FPS).
+        var f = new FpsSource();
+        f.OnLine(Header.Replace("CPUStartTimeInMs", column).Replace("ProcessID", "Process ID"), 0);
+        for (int k = 0; k < 30; k++) f.OnLine(Row(42, 1000.0 / 30, k * 1000.0 / 30 / unitMs), 2000);
+        for (int k = 0; k < 60; k++) f.OnLine(Row(42, 1000.0 / 60, (1000 + k * 1000.0 / 60) / unitMs), 2000);
+        Assert.Null(f.MissingColumns);
+        Assert.Equal(60, f.Get(42, 2000)!.Value.Fps, 1);
+    }
+
+    [Theory]
     [InlineData(450)]
     [InlineData(60)]
     public void Fps_never_goes_blank_when_rows_arrive_in_one_second_bursts(int fps)
@@ -459,6 +475,30 @@ public class LogTests
         File.Delete(Log.Path);
         PawnIo.Current(() => new(true, "2.2.0", true, () => null));
         Assert.False(File.Exists(Log.Path)); // a readable version logs nothing
+    }
+
+    [Theory] // here, not in FpsSourceTests: tests that set Log.Path must not run in parallel
+    [InlineData("ProcessID")]
+    [InlineData("MsBetweenPresents")]
+    [InlineData("CPUStartTimeInMs")]
+    public void Missing_presentmon_column_is_logged_once_and_fps_stays_blank(string column)
+    {
+        Log.Path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".log");
+        var header = "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,"
+            + "TimeInMs,MsBetweenSimulationStart,MsBetweenPresents,MsBetweenDisplayChange,MsInPresentAPI,MsRenderPresentLatency,"
+            + "MsUntilDisplayed,CPUStartTimeInMs";
+        header = header.Replace(column, "Other");
+        var f = new FpsSource();
+        f.OnLine(header, 0);
+        for (int k = 0; k < 10; k++) f.OnLine($"game.exe,42,0x1,DXGI,0,0,1,Hardware: Independent Flip,0,NA,10,10,0.04,0.5,0.5,{k * 10}", 100);
+
+        Assert.True(f.HeaderSeen);
+        Assert.Contains(column == "CPUStartTimeInMs" ? "CPUStartTime" : column, f.MissingColumns);
+        Assert.Null(f.Get(42, 100)); // FPS shows "--"
+        var log = File.ReadAllText(Log.Path);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, @" PresentMon \|"));
+        Assert.Contains("Header: " + header[..200] + Environment.NewLine, log); // first 200 characters, one line
+        File.Delete(Log.Path);
     }
 
     [Fact]

@@ -93,6 +93,8 @@ public static class SelfTest
             return new(name, Result.Skip, "ekranda kare üreten uygulama yok");
         if (!fps.HeaderSeen)
             return new(name, Result.Fail, $"{seconds} sn içinde çıktı gelmedi" + (admin ? "" : " (yönetici değil; ETW yönetici ister)"));
+        if (fps.MissingColumns != null)
+            return new(name, Result.Fail, $"sütun bulunamadı ({fps.MissingColumns})");
         return new(name, Result.Pass, $"çıktı geldi, {fps.FrameRows} kare satırı okundu");
     }
 

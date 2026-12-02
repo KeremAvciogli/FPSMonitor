@@ -15,6 +15,9 @@ public sealed class FpsSource : IDisposable
     const long SilenceMs = 2000; // wall clock without a row for the process before FPS shows "--"
     readonly Dictionary<int, (Queue<(double T, double Ms)> Frames, long Arrived)> frames = [];
     int pidCol = -1, msCol = -1, timeCol = -1;
+    double timeToMs = 1;
+    // PresentMon versions name the frame clock differently; the ones without "InMs" count seconds.
+    static readonly (string Name, double ToMs)[] TimeColumns = [("CPUStartTimeInMs", 1), ("CPUStartTime", 1000), ("CPUStartTimeInSeconds", 1000)];
     Process? proc;
     JobObject? job; // created on the first start, open for this source's life (the app's life)
     readonly Action<string> stopSession;
@@ -36,8 +39,11 @@ public sealed class FpsSource : IDisposable
     }
 
     /// <summary>For diagnostics: PresentMon printed its CSV header / how many frame rows were parsed.</summary>
-    public bool HeaderSeen => msCol >= 0;
+    public bool HeaderSeen { get; private set; }
     public int FrameRows => frameRows;
+
+    /// <summary>Required columns the header lacks (e.g. "MsBetweenPresents"), or null. Rows are then ignored: FPS stays "--".</summary>
+    public string? MissingColumns { get; private set; }
     int frameRows;
 
     /// <summary>For diagnostics: called for every frame row with its process, frame clock (ms) and arrival tick.</summary>
@@ -60,6 +66,8 @@ public sealed class FpsSource : IDisposable
         };
         p.OutputDataReceived += (_, e) => { if (e.Data != null) OnLine(e.Data, Environment.TickCount64); };
         pidCol = msCol = timeCol = -1; // a new process prints its header again
+        HeaderSeen = false;
+        MissingColumns = null;
         lock (frames) frames.Clear();  // and starts its frame clock at zero
         p.Start();           // throws if the exe is missing or blocked; proc stays null so EnsureRunning retries
         proc = p;
@@ -77,20 +85,19 @@ public sealed class FpsSource : IDisposable
     public void OnLine(string line, long now)
     {
         var cols = line.Split(',');
-        if (msCol < 0)
+        if (!HeaderSeen)
         {
-            int Find(string name) => Array.FindIndex(cols, c => c.Equals(name, StringComparison.OrdinalIgnoreCase));
-            pidCol = Find("ProcessID");
-            msCol = Find("MsBetweenPresents");
-            timeCol = Find("CPUStartTimeInMs");
-            if (pidCol < 0 || timeCol < 0) msCol = -1; // need all three columns
+            // A row before the header has numbers in it and is skipped; the first line of only names is the header.
+            if (!cols.Any(c => double.TryParse(c, NumberStyles.Float, CultureInfo.InvariantCulture, out _))) ReadHeader(line, cols);
             return;
         }
-        if (cols.Length <= Math.Max(timeCol, Math.Max(pidCol, msCol))
+        if (MissingColumns != null
+            || cols.Length <= Math.Max(timeCol, Math.Max(pidCol, msCol))
             || !int.TryParse(cols[pidCol], out int pid)
             || !double.TryParse(cols[msCol], NumberStyles.Float, CultureInfo.InvariantCulture, out double ms)
             || ms <= 0
             || !double.TryParse(cols[timeCol], NumberStyles.Float, CultureInfo.InvariantCulture, out double t)) return;
+        t *= timeToMs;
 
         lock (frames)
         {
@@ -101,6 +108,27 @@ public sealed class FpsSource : IDisposable
             frameRows++;
         }
         RowRead?.Invoke(pid, t, now);
+    }
+
+    void ReadHeader(string line, string[] cols)
+    {
+        // Case and whitespace do not matter: " Process ID" finds ProcessID.
+        var names = cols.Select(c => string.Concat(c.Where(ch => !char.IsWhiteSpace(ch)))).ToArray();
+        int Find(string name) => Array.FindIndex(names, c => c.Equals(name, StringComparison.OrdinalIgnoreCase));
+        pidCol = Find("ProcessID");
+        msCol = Find("MsBetweenPresents");
+        timeCol = -1;
+        foreach (var (name, toMs) in TimeColumns)
+            if ((timeCol = Find(name)) >= 0) { timeToMs = toMs; break; }
+
+        string[] missing = [.. new[] { (pidCol, "ProcessID"), (msCol, "MsBetweenPresents"), (timeCol, "CPUStartTime[InMs|InSeconds]") }
+            .Where(c => c.Item1 < 0).Select(c => c.Item2)];
+        if (missing.Length > 0)
+        {
+            MissingColumns = string.Join(", ", missing);
+            Log.Error($"PresentMon column not found: {MissingColumns}. Header: {line[..Math.Min(200, line.Length)]}", "PresentMon");
+        }
+        HeaderSeen = true;
     }
 
     /// <summary>Average FPS and frame time over the process's newest half second of frames, or null if no row came for 2 s.</summary>
