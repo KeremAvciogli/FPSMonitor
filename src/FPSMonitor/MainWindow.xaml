@@ -15,7 +15,7 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="MinHeight" Value="25" />
         </Style>
     </Window.Resources>
 
@@ -129,6 +129,9 @@
                 <CheckBox IsChecked="{Binding GpuTemp}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_GpuTemp], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
+                <CheckBox IsChecked="{Binding GpuPower}">
+                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_GpuPower], Source={x:Static local:Lang.Current}}" /></StackPanel>
+                </CheckBox>
                 <CheckBox IsChecked="{Binding Vram}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_Vram], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
@@ -136,7 +139,7 @@
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#CE93D8" /><TextBlock Text="RAM" /></StackPanel>
                 </CheckBox>
 
-                <TextBlock Text="{Binding [Mode_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <TextBlock Text="{Binding [Mode_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,0" />
                 <WrapPanel>
                     <RadioButton x:Name="StandardRadio" GroupName="Mode" Checked="Mode_Changed" Margin="0,0,16,0"
                                  Content="{Binding [Mode_Standard], Source={x:Static local:Lang.Current}}" />

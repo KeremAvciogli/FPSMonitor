@@ -274,6 +274,7 @@ public sealed class Lang : INotifyPropertyChanged
         ["M_CpuTemp"] = ["CPU temperature", "CPU sıcaklığı", "CPU-Temperatur", "Temperatura de CPU", "Température CPU", "Temperatura CPU", "Temperatura da CPU", "Температура CPU", "CPU 温度", "CPU 温度"],
         ["M_GpuLoad"] = ["GPU usage", "GPU kullanımı", "GPU-Auslastung", "Uso de GPU", "Utilisation GPU", "Utilizzo GPU", "Uso da GPU", "Загрузка GPU", "GPU 占用", "GPU 使用率"],
         ["M_GpuTemp"] = ["GPU temperature", "GPU sıcaklığı", "GPU-Temperatur", "Temperatura de GPU", "Température GPU", "Temperatura GPU", "Temperatura da GPU", "Температура GPU", "GPU 温度", "GPU 温度"],
+        ["M_GpuPower"] = ["GPU power", "GPU gücü", "GPU-Leistung", "Potencia de GPU", "Puissance GPU", "Potenza GPU", "Potência da GPU", "Мощность GPU", "GPU 功耗", "GPU 消費電力"],
         ["M_Vram"] = [
             "Video memory (VRAM)", "Ekran kartı belleği (VRAM)", "Grafikspeicher (VRAM)", "Memoria de vídeo (VRAM)",
             "Mémoire vidéo (VRAM)", "Memoria video (VRAM)", "Memória de vídeo (VRAM)", "Видеопамять (VRAM)",

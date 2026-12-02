@@ -76,7 +76,9 @@ public partial class OverlayWindow : Window
         static string Temp(float? v) => v is { } x ? Invariant($"{x:0}°C") : "—";
         static string Mem(float? used, float? total) => used is { } u && total is { } t ? Invariant($"{u:0.0} / {t:0.0} GB") : "—";
 
-        Add("GPU", (s.GpuLoad, Pct(hw.GpuLoad)), (s.GpuTemp, Temp(hw.GpuTemp)));
+        // No power sensor: the watts are left out rather than shown as "—".
+        Add("GPU", (s.GpuLoad, Pct(hw.GpuLoad)), (s.GpuTemp, Temp(hw.GpuTemp)),
+            (s.GpuPower && hw.GpuPower != null, Invariant($"{hw.GpuPower:0}W")));
         Add("VRAM", (s.Vram, Mem(hw.VramUsedGb, hw.VramTotalGb)));
         Add("CPU", (s.CpuLoad, Pct(hw.CpuLoad)), (s.CpuTemp, Temp(hw.CpuTemp)));
         Add("RAM", (s.Ram, Mem(hw.RamUsedGb, hw.RamTotalGb)));

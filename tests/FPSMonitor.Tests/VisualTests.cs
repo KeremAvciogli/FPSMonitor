@@ -80,7 +80,7 @@ public class VisualTests
     public static IEnumerable<object[]> Languages => Lang.Languages.Select(l => new object[] { l.Code });
 
     static List<(string, string)> SampleLines(Settings s) => OverlayWindow.Lines(s,
-        new HardwareSource.Snapshot(34, 62, 97, 71, 18.2f, 24, 14.1f, 63.7f), (144.4, 6.9), [("CPU Core #1", "65°C")]);
+        new HardwareSource.Snapshot(34, 62, 97, 71, 18.2f, 24, 14.1f, 63.7f, GpuPower: 220), (144.4, 6.9), [("CPU Core #1", "65°C")]);
 
     public static IEnumerable<object[]> PawnIoOffers => Lang.Languages.SelectMany(l =>
         new[] { new object[] { l.Code, PawnIoState.NotInstalled }, [l.Code, PawnIoState.Outdated] });
@@ -129,7 +129,7 @@ public class VisualTests
             var list = new List<(double FontSize, Size Size, List<string> Problems)>();
             foreach (var (fontSize, color) in new[] { (10.0, "white"), (15.0, "colorful"), (32.0, "red") })
             {
-                var s = new Settings { FontSize = fontSize, TextColor = color, BackgroundOpacity = 70 };
+                var s = new Settings { FontSize = fontSize, TextColor = color, BackgroundOpacity = 70, GpuPower = true };
                 var w = new OverlayWindow();
                 w.Render(SampleLines(s), s);
                 var root = (FrameworkElement)w.Content;

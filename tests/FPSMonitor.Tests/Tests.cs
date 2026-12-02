@@ -437,6 +437,43 @@ public class HardwareTests
         Assert.Equal(1, s.VramUsedGb);
         Assert.Equal(8, s.VramTotalGb);
     }
+
+    // One GPU with the given sensors (names as LibreHardwareMonitor 0.9.6 creates them).
+    static float? GpuPower(HardwareType t, params (SensorType Kind, string Name, float? Value)[] sensors) =>
+        HardwareSource.Pick(sensors.Select(x => R("/gpu/0", t, x.Kind, x.Name, x.Value))
+            .Prepend(R("/gpu/0", t, SensorType.Load, "GPU Core", 50))).GpuPower;
+
+    [Fact]
+    public void Gpu_power_is_the_card_total_else_the_chip_for_each_vendor()
+    {
+        // NVIDIA: "GPU Power" and "GPU Board Power" are loads (% of the limit); "GPU Package" is the board power in watts.
+        Assert.Equal(220, GpuPower(HardwareType.GpuNvidia, (SensorType.Load, "GPU Power", 19), (SensorType.Load, "GPU Board Power", 23),
+            (SensorType.Power, "12VHPWR Connector", 230), (SensorType.Power, "GPU Package", 220)));
+        // AMD: "GPU Package" is the total, "GPU Core" the chip; SoC and PPT are never shown.
+        Assert.Equal(300, GpuPower(HardwareType.GpuAmd, (SensorType.Power, "GPU Core", 250), (SensorType.Power, "GPU SoC", 20),
+            (SensorType.Power, "GPU PPT", 280), (SensorType.Power, "GPU Package", 300)));
+        Assert.Equal(250, GpuPower(HardwareType.GpuAmd, (SensorType.Power, "GPU SoC", 20), (SensorType.Power, "GPU PPT", 280),
+            (SensorType.Power, "GPU Core", 250)));
+        // Intel Arc: "GPU Total" is the card, "GPU Package" the chip; an Intel iGPU only has "GPU Power".
+        Assert.Equal(190, GpuPower(HardwareType.GpuIntel, (SensorType.Power, "GPU Package", 150), (SensorType.Power, "GPU Total", 190)));
+        Assert.Equal(150, GpuPower(HardwareType.GpuIntel, (SensorType.Power, "GPU Package", 150)));
+        Assert.Equal(12, GpuPower(HardwareType.GpuIntel, (SensorType.Power, "GPU Power", 12)));
+    }
+
+    [Fact]
+    public void Gpu_power_is_null_without_a_power_sensor_of_the_shown_gpu()
+    {
+        Assert.Null(GpuPower(HardwareType.GpuNvidia, (SensorType.Load, "GPU Power", 19), (SensorType.Load, "GPU Board Power", 23)));
+        Assert.Null(GpuPower(HardwareType.GpuNvidia, (SensorType.Power, "GPU Package", null)));
+        Assert.Null(GpuPower(HardwareType.GpuAmd, (SensorType.Power, "GPU SoC", 20), (SensorType.Power, "GPU PPT", 280)));
+        Assert.Null(GpuPower(HardwareType.GpuIntel));
+        // The iGPU's watts must not show up on the discrete card's line.
+        var s = HardwareSource.Pick([
+            R("/gpu-nvidia/0", HardwareType.GpuNvidia, SensorType.Load, "GPU Core", 97),
+            R("/gpu-intel-integrated/x", HardwareType.GpuIntel, SensorType.Power, "GPU Power", 12)]);
+        Assert.Equal("/gpu-nvidia/0", s.GpuId);
+        Assert.Null(s.GpuPower);
+    }
 }
 
 public class OverlayTests
@@ -460,6 +497,17 @@ public class OverlayTests
         Assert.Contains(("RAM", "14.1 / 64.0 GB"), lines);
         Assert.Contains(("FPS", "—  — ms"), lines);
         Assert.Equal(("GPU Fan 1", "1040 RPM"), lines[^1]);
+    }
+
+    [Fact]
+    public void Gpu_power_is_off_by_default_and_hidden_without_a_sensor()
+    {
+        var hw = new HardwareSource.Snapshot(34, 62, 97, 71, 18, 24, 14, 64, GpuPower: 220.4f);
+        Assert.False(new Settings().GpuPower);
+        Assert.Contains(("GPU", "97%  71°C"), OverlayWindow.Lines(new Settings(), hw, null, []));
+        var on = new Settings { GpuPower = true };
+        Assert.Contains(("GPU", "97%  71°C  220W"), OverlayWindow.Lines(on, hw, null, []));
+        Assert.Contains(("GPU", "97%  71°C"), OverlayWindow.Lines(on, hw with { GpuPower = null }, null, []));
     }
 }
 

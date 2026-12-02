@@ -14,6 +14,7 @@ public class Settings
     public bool CpuTemp { get; set; } = true;
     public bool GpuLoad { get; set; } = true;
     public bool GpuTemp { get; set; } = true;
+    public bool GpuPower { get; set; }
     public bool Vram { get; set; } = true;
     public bool Ram { get; set; } = true;
     public ShowMode Show { get; set; } = ShowMode.Game;

@@ -8,8 +8,9 @@ public sealed class HardwareSource : IDisposable
     public record Reading(string Hw, HardwareType Type, SensorType Kind, string Name, float? Value);
 
     /// <param name="GpuId">The GPU shown on the overlay, so the next update can skip the others.</param>
+    /// <param name="GpuPower">Watts of that GPU; null when it has no power sensor.</param>
     public record Snapshot(float? CpuLoad, float? CpuTemp, float? GpuLoad, float? GpuTemp,
-        float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb, string? GpuId = null);
+        float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb, string? GpuId = null, float? GpuPower = null);
 
     readonly Computer pc = new() { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true };
     long lastIdle, lastKernel, lastUser;
@@ -69,6 +70,16 @@ public sealed class HardwareSource : IDisposable
     static readonly string[] CpuTempNames =
         ["CPU Package", "Core (Tctl/Tdie)", "Tctl/Tdie", "Core (Tdie)", "Tdie", "Core (Tctl)", "Tctl", "CPU (Tctl/Tdie)", "Core Average", "Core Max"];
 
+    // Power sensor names in LibreHardwareMonitor 0.9.6, the whole card first, then the GPU chip alone.
+    // NVIDIA: "GPU Package" is NVML's board power (its "GPU Power" / "GPU Board Power" are loads in %).
+    // AMD: "GPU Package" total, "GPU Core" chip. Intel Arc: "GPU Total" card, "GPU Package" chip; Intel iGPU: "GPU Power".
+    static readonly Dictionary<HardwareType, string[]> GpuPowerNames = new()
+    {
+        [HardwareType.GpuNvidia] = ["GPU Package"],
+        [HardwareType.GpuAmd] = ["GPU Package", "GPU Core"],
+        [HardwareType.GpuIntel] = ["GPU Total", "GPU Package", "GPU Power"],
+    };
+
     public static Snapshot Pick(IEnumerable<Reading> all)
     {
         var list = all.ToList();
@@ -87,6 +98,8 @@ public sealed class HardwareSource : IDisposable
             .Select(g => g.Key).FirstOrDefault();
         bool G(Reading r) => r.Hw == gpu;
         float? Gb(float? mb) => mb / 1024;
+        var gpuPower = gpu == null ? null
+            : Find(r => G(r) && r.Kind == SensorType.Power, GpuPowerNames[list.First(G).Type]);
 
         // "/ram" is physical memory; "/vram" is LHM's virtual memory.
         bool Ram(Reading r) => r.Type == HardwareType.Memory && r.Hw == "/ram" && r.Kind == SensorType.Data;
@@ -101,7 +114,8 @@ public sealed class HardwareSource : IDisposable
             Gb(Find(r => G(r) && r.Kind == SensorType.SmallData, "GPU Memory Total", "D3D Dedicated Memory Total", "D3D Shared Memory Total")),
             ramUsed,
             ramUsed + Find(Ram, "Memory Available"),
-            gpu);
+            gpu,
+            gpuPower);
     }
 
     public void Dispose() => pc.Close();
