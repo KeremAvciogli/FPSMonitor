@@ -20,7 +20,7 @@ public static class SelfTest
     public static readonly string ReportPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "selftest.txt");
 
-    const string Session = "FPSMonitorSelfTest"; // never the app's own ETW session
+    const string Session = FpsSource.SelfTestSession; // never the app's own ETW session
     const uint MOD_NOREPEAT = 0x4000; // same flags as App
 
     /// <returns>Number of failed checks (process exit code).</returns>
@@ -38,8 +38,8 @@ public static class SelfTest
         m?.Dispose();
 
         Do("Ayar dosyası", CheckSettings);
-        Do("PresentMon", () => CheckPresentMon(admin, presentMonSeconds));
-        Do("PresentMon işe atandı", CheckPresentMonJob);
+        Do("PresentMon", () => CheckPresentMon(admin, presentMonSeconds, appRunning));
+        Do("PresentMon işe atandı", () => CheckPresentMonJob(appRunning));
         var hotkey = Settings.Load().GetHotkey(); // the one the app would register
         Do($"Kısayol ({hotkey})", () => CheckHotkey(hotkey, appRunning));
         Do("Zamanlanmış görev XML", CheckTaskXml);
@@ -76,11 +76,11 @@ public static class SelfTest
             : new(name, Result.Pass, $"okundu: dil={s.Language ?? "otomatik"}, görünme={s.Show}, yazı={s.FontSize:0}");
     }
 
-    static Check CheckPresentMon(bool admin, int seconds)
+    static Check CheckPresentMon(bool admin, int seconds, bool appRunning)
     {
         const string name = "PresentMon";
         using var fps = new FpsSource();
-        fps.Start(Session);
+        fps.Start(Session, keepAppSession: appRunning);
         for (int i = 0; i < seconds * 10 && !fps.HeaderSeen; i++) Thread.Sleep(100);
         if (fps.HeaderSeen) Thread.Sleep(1000); // let a few frame rows arrive
         if (!fps.HeaderSeen && fps.Running) // PresentMon prints its header only once something draws frames
@@ -90,11 +90,11 @@ public static class SelfTest
         return new(name, Result.Pass, $"çıktı geldi, {fps.FrameRows} kare satırı okundu");
     }
 
-    static Check CheckPresentMonJob()
+    static Check CheckPresentMonJob(bool appRunning)
     {
         const string name = "PresentMon işe atandı";
         using var fps = new FpsSource();
-        fps.Start(Session);
+        fps.Start(Session, keepAppSession: appRunning);
         return fps.InJob
             ? new(name, Result.Pass, "FPSMonitor kapanırsa PresentMon da kapanır (Job Object)")
             : new(name, Result.Fail, $"atanamadı, ayrıntı: {Log.Path}");

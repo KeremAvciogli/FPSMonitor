@@ -223,6 +223,39 @@ public class FpsSourceTests
         f.OnLine(Row(42, 8.0, 20.0), 20);
         Assert.Equal(8.0, f.Get(42, 30)!.Value.Ms, 3);
     }
+
+    // Start launches the real PresentMon; without admin it exits at once, only the session calls matter here.
+    [Fact]
+    public void Start_stops_both_leftover_sessions_and_Dispose_stops_its_own()
+    {
+        var stopped = new List<string>();
+        var f = new FpsSource(stopped.Add);
+        f.Start();
+        Assert.Equal(["FPSMonitor", "FPSMonitorSelfTest"], stopped);
+        stopped.Clear();
+        f.Dispose();
+        Assert.Equal(["FPSMonitor"], stopped);
+    }
+
+    [Fact]
+    public void Self_test_leaves_a_running_apps_session_alone()
+    {
+        var stopped = new List<string>();
+        var f = new FpsSource(stopped.Add);
+        f.Start("FPSMonitorSelfTest", keepAppSession: true);
+        Assert.Equal(["FPSMonitorSelfTest"], stopped);
+        stopped.Clear();
+        f.Dispose();
+        Assert.Equal(["FPSMonitorSelfTest"], stopped);
+    }
+
+    [Fact]
+    public void Dispose_without_Start_stops_no_session()
+    {
+        var stopped = new List<string>();
+        new FpsSource(stopped.Add).Dispose();
+        Assert.Empty(stopped);
+    }
 }
 
 public class JobObjectTests

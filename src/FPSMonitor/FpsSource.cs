@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace FPSMonitor;
 
@@ -15,6 +17,13 @@ public sealed class FpsSource : IDisposable
     int pidCol = -1, msCol = -1, timeCol = -1;
     Process? proc;
     JobObject? job; // created on the first start, open for this source's life (the app's life)
+    readonly Action<string> stopSession;
+    string? session; // ETW session of the PresentMon this source started
+
+    public const string AppSession = "FPSMonitor", SelfTestSession = "FPSMonitorSelfTest";
+
+    /// <param name="stopSession">Stops an ETW session by name; tests pass a fake.</param>
+    public FpsSource(Action<string>? stopSession = null) => this.stopSession = stopSession ?? EtwSession.Stop;
 
     /// <summary>Starts PresentMon if it never started or died (e.g. its ETW session was stopped by another tool).</summary>
     public void EnsureRunning()
@@ -32,8 +41,13 @@ public sealed class FpsSource : IDisposable
     int frameRows;
 
     /// <param name="session">ETW session name; the self-test uses its own so it never stops a running app's session.</param>
-    public void Start(string session = "FPSMonitor")
+    /// <param name="keepAppSession">The self-test sets this while FPSMonitor is open, so the app's live session stays.</param>
+    public void Start(string session = AppSession, bool keepAppSession = false)
     {
+        // A session left open after PresentMon was killed (crash) keeps a new PresentMon from getting any events.
+        if (!keepAppSession) stopSession(AppSession);
+        stopSession(SelfTestSession);
+        this.session = session;
         var exe = Path.Combine(AppContext.BaseDirectory, "Assets", "PresentMon.exe");
         var p = new Process
         {
@@ -105,10 +119,35 @@ public sealed class FpsSource : IDisposable
 
     // PresentMon is in a KILL_ON_JOB_CLOSE job, so Windows ends it even if FPSMonitor crashes or is killed.
     // If the assignment failed (logged), a crash still leaves it running until the next start's --stop_existing_session.
+    // Killing PresentMon leaves its ETW session open, so Dispose stops it; after a crash the next Start does.
     public void Dispose()
     {
         try { if (proc is { HasExited: false }) proc.Kill(); } catch { }
         proc?.Dispose();
         job?.Dispose();
+        if (session != null) stopSession(session);
+    }
+}
+
+static class EtwSession
+{
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "ControlTraceW")]
+    static extern int ControlTrace(ulong handle, string name, byte[] properties, uint code);
+
+    const uint EVENT_TRACE_CONTROL_STOP = 1;
+    const int PropertiesSize = 120; // sizeof(EVENT_TRACE_PROPERTIES), x64
+    const int NameBytes = 1024 * 2; // room for each name Windows copies back
+    const int ERROR_ACCESS_DENIED = 5, ERROR_WMI_INSTANCE_NOT_FOUND = 4201;
+
+    /// <summary>Stops the ETW session by name. No such session, or no admin rights (tests), is not an error.</summary>
+    public static void Stop(string name)
+    {
+        var p = new byte[PropertiesSize + 2 * NameBytes];
+        BinaryPrimitives.WriteInt32LittleEndian(p, p.Length);                                   // Wnode.BufferSize
+        BinaryPrimitives.WriteInt32LittleEndian(p.AsSpan(112), PropertiesSize + NameBytes); // LogFileNameOffset
+        BinaryPrimitives.WriteInt32LittleEndian(p.AsSpan(116), PropertiesSize);             // LoggerNameOffset
+        int r = ControlTrace(0, name, p, EVENT_TRACE_CONTROL_STOP);
+        if (r is not (0 or ERROR_WMI_INSTANCE_NOT_FOUND or ERROR_ACCESS_DENIED))
+            Log.Error($"ETW session {name} could not be stopped (error {r})", "ETW");
     }
 }
