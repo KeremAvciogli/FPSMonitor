@@ -49,6 +49,27 @@ Errors are written to `%APPDATA%\FPSMonitor\error.log`; send that file.
 
 ## Sürüm notları / Changelog
 
+### 1.4.1
+TR:
+- Oyunlarda FPS'in "--" olup kaybolması düzeltildi: FPS ve kare süresi PresentMon'un kare saatinden hesaplanıyor; "--" yalnızca 2 saniye hiç kare gelmezse görünüyor.
+- Göster/gizle kısayolu artık değiştirilebiliyor (varsayılan Ctrl+Shift+O).
+- PawnIO sürüm kontrolü: 2.1.0'dan eskiyse tek tıkla güncelleme öneriliyor (eski sürümler FACEIT ile çalışmıyor), güncelse uyarı çıkmıyor. Güncellemeden önce sensörler kapatılıyor; "yeniden başlatınca geçerli olur" sonucu hata sayılmıyor.
+- Hatalar oyunu bölen bir pencere yerine hata kaydına yazılıyor; her hata için bir kez tepsi bildirimi çıkıyor.
+- Ayarlar açılışta denetleniyor: geçersiz değerler varsayılana dönüyor, bozuk ayar dosyası `.bak` olarak yedekleniyor.
+- FPSMonitor çökse ya da kapatılsa da PresentMon arka planda açık kalmıyor.
+- Ayarlar penceresi her dilde 768p ekrana sığıyor; Gelişmiş mod ipucu CPU, GPU ve RAM sensörlerini sayıyor.
+- Lisans bildirimleri tamamlandı: pakete dahil tüm üçüncü taraf bileşenler [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) içinde.
+
+EN:
+- Fixed FPS turning into "--" and disappearing in games: FPS and frame time now follow PresentMon's frame clock; "--" shows only after 2 seconds without frames.
+- The show/hide hotkey can be changed (default Ctrl+Shift+O).
+- PawnIO version check: below 2.1.0 a one-click update is offered (older versions don't work with FACEIT); no prompt when it is current. Sensors are closed before the update, and "takes effect after a restart" is no longer reported as a failure.
+- Errors go to the error log instead of a dialog that interrupts the game, with one tray notification per error.
+- Settings are checked on load: invalid values fall back to the defaults and a broken settings file is kept as `.bak`.
+- PresentMon no longer keeps running when FPSMonitor crashes or is closed.
+- The settings window fits a 768p screen in every language; the Advanced-mode hint lists CPU, GPU and RAM sensors.
+- Complete license notices: every bundled third-party component is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ### 1.4.0
 - Yeni görünüm ayarları: **Arka plan** saydamlığı (%0-100) ve **Yazı rengi** (Renkli, Beyaz, Sarı, Yeşil, Camgöbeği, Kırmızı). Overlay'e ve önizlemeye anında yansır.
 - Alt satır sadeleşti: açıklama yazısı ve Hata kaydını aç butonu kaldırıldı, sağda yalnızca sürüm numarası duruyor. Hata kaydı yine `%APPDATA%\FPSMonitor\error.log` dosyasına yazılıyor.
@@ -104,4 +125,5 @@ These need a real screen and a clean PC, so they are not automated:
 - [ ] Desktop shortcut starts the app after one UAC prompt; "Start with Windows" brings it to the tray after a restart.
 
 ## License
-MIT. Bundles PresentMon (MIT) and LibreHardwareMonitorLib (MPL-2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT. PresentMon (MIT), LibreHardwareMonitorLib (MPL-2.0) ve diğer bileşenler pakete dahildir; bkz. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT. Bundles PresentMon (MIT), LibreHardwareMonitorLib (MPL-2.0) and other components; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
