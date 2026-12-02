@@ -1,0 +1,180 @@
+﻿# Release check: installs dist\FPSMonitor-Setup-<version>.exe silently and checks the installed app.
+# Usage (from the repo root, with a game open in a window):
+#   powershell -ExecutionPolicy Bypass -File tools\release-check.ps1
+# Asks for admin once (UAC), then writes dist\release-check-<version>.txt with Geçti/Kaldı per check.
+# The real settings file is only read (a broken one is tried in a throwaway APPDATA). Exit code = failed checks.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$version = ([xml](Get-Content "$root\src\FPSMonitor\FPSMonitor.csproj")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+$report = "$root\dist\release-check-$version.txt"
+
+$identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Remove-Item $report -ErrorAction SilentlyContinue
+    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
+    if (Test-Path $report) { Get-Content $report -Encoding UTF8 | Write-Host } else { Write-Host "Rapor yazılmadı: $report" }
+    exit $p.ExitCode
+}
+
+$setup = "$root\dist\FPSMonitor-Setup-$version.exe"
+$data = "$env:APPDATA\FPSMonitor"
+$settings = "$data\settings.json"
+$log = "$data\error.log"
+$uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A6B019A4-7301-4BBF-B033-7373274DB7B2}_is1'
+$dir = $null
+$exe = $null
+$app = $null
+$leftover = $false
+
+$results = New-Object System.Collections.Generic.List[string]
+$counts = @{ 'Geçti' = 0; 'Kaldı' = 0; 'Atlandı' = 0 }
+# $body returns ($ok, $detail); $ok = $null means skipped. An exception is a failure.
+function Check([string]$name, [scriptblock]$body) {
+    Write-Host "$name ..."
+    try { $ok, $detail = & $body } catch { $ok = $false; $detail = "hata: $($_.Exception.Message)" }
+    $label = if ($null -eq $ok) { 'Atlandı' } elseif ($ok) { 'Geçti' } else { 'Kaldı' }
+    $counts[$label]++
+    $line = '{0,-8} {1,-55} {2}' -f $label, $name, $detail
+    $results.Add($line)
+    Write-Host $line
+}
+
+# Started directly (no shell) so an environment variable can be given; this script is already elevated.
+function Start-App([string]$arguments, [string]$appData) {
+    $si = New-Object Diagnostics.ProcessStartInfo $script:exe, $arguments
+    $si.UseShellExecute = $false
+    if ($appData) { $si.EnvironmentVariables['APPDATA'] = $appData }
+    [Diagnostics.Process]::Start($si)
+}
+
+function PresentMons { @(Get-Process PresentMon -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$script:dir\*" }) }
+
+# Names of running ETW sessions that start with FPSMonitor.
+function Sessions {
+    $ErrorActionPreference = 'Continue'
+    @(logman query -ets | Where-Object { $_ -match '^FPSMonitor\S*' } | ForEach-Object { ($_ -split '\s+')[0] })
+}
+
+function WaitFor([scriptblock]$condition, [double]$seconds) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt $seconds) {
+        if (& $condition) { return $true }
+        Start-Sleep -Milliseconds 100
+    }
+    [bool](& $condition)
+}
+
+function Hash([string]$path) { if (Test-Path $path) { (Get-FileHash $path).Hash } }
+
+function NewLogText([long]$from) {
+    if (-not (Test-Path $log)) { return '' }
+    $bytes = [IO.File]::ReadAllBytes($log)
+    if ($bytes.Length -lt $from) { $from = 0 } # the log was cleared when it grew past 1 MB
+    [Text.Encoding]::UTF8.GetString($bytes, $from, $bytes.Length - $from)
+}
+
+$wasRunning = @(Get-Process FPSMonitor -ErrorAction SilentlyContinue).Count -gt 0
+if ($wasRunning) { Get-Process FPSMonitor | Stop-Process -Force; Start-Sleep 1 } # the installer cannot replace a running exe
+
+$settingsBefore = Hash $settings
+Check 'a1) Sessiz kurulum, kurulu exe sürümü' {
+    if (-not (Test-Path $setup)) { return $false, "setup yok: $setup" }
+    $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+    if ($p.ExitCode) { return $false, "setup çıkış kodu $($p.ExitCode)" }
+    $script:dir = (Get-ItemProperty $uninstallKey).InstallLocation.TrimEnd('\')
+    $script:exe = "$script:dir\FPSMonitor.exe"
+    $v = ([version](Get-Item $script:exe).VersionInfo.FileVersion).ToString(3)
+    return ($v -eq $version), "$script:exe sürüm $v (beklenen $version)"
+}
+Check 'a2) Ayar dosyası korundu' {
+    if (-not $settingsBefore) { return $null, "ayar dosyası yok: $settings" }
+    return ((Hash $settings) -eq $settingsBefore), 'kurulumdan önce ve sonra SHA256 aynı mı'
+}
+
+Check 'b) Kurulu exe ile --selftest' {
+    $p = Start-App '--selftest'
+    $p.WaitForExit()
+    $summary = (Get-Content "$data\selftest.txt" -Encoding UTF8 | Select-String '^Sonuç').Line
+    return ($p.ExitCode -eq 0), "$($p.ExitCode) kaldı; $summary"
+}
+
+Check 'c1) Zorla öldürünce PresentMon 2 sn içinde kapanıyor' {
+    $script:app = Start-App '--tray'
+    if (-not (WaitFor { (PresentMons).Count -gt 0 } 15)) { return $false, 'PresentMon 15 sn içinde başlamadı' }
+    Start-Sleep 2
+    $ids = (PresentMons).Id
+    Stop-Process -Id $script:app.Id -Force
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $gone = WaitFor { -not (Get-Process -Id $ids -ErrorAction SilentlyContinue) } 2
+    $script:leftover = (Sessions) -contains 'FPSMonitor'
+    $detail = if ($gone) { 'PresentMon {0:0.0} sn içinde kapandı' -f $clock.Elapsed.TotalSeconds } else { 'PresentMon 2 sn sonra hâlâ açık' }
+    return $gone, $detail
+}
+Check 'c2) Yeniden açınca kalıntı oturum temizlenip PresentMon başlıyor' {
+    $logBefore = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
+    $script:app = Start-App '--tray'
+    $was = if ($script:leftover) { 'vardı' } else { 'yoktu' }
+    if (-not (WaitFor { (PresentMons).Count -gt 0 } 15)) { return $false, "PresentMon 15 sn içinde başlamadı (kalıntı oturum $was)" }
+    Start-Sleep 5
+    $alive = (PresentMons).Count -gt 0
+    $session = (Sessions) -contains 'FPSMonitor'
+    $errors = (NewLogText $logBefore) -match 'ETW|PresentMon exited'
+    return ($alive -and $session -and -not $errors),
+        "kalıntı oturum $was; 5 sn sonra PresentMon açık: $alive, FPSMonitor oturumu: $session, hata kaydında ETW hatası: $errors"
+}
+Check 'c3) Normal kapanınca FPSMonitor ETW oturumu kalmıyor' {
+    (Start-App '--quit').WaitForExit()
+    if (-not $script:app.WaitForExit(15000)) { return $false, 'uygulama 15 sn içinde kapanmadı' }
+    $pmGone = WaitFor { (PresentMons).Count -eq 0 } 2
+    $left = Sessions
+    $detail = if ($left.Count) { "kalan oturum: $($left -join ', ')" } else { 'oturum yok' }
+    return ($left.Count -eq 0 -and $pmGone), "$detail; PresentMon kapandı: $pmGone"
+}
+
+Check 'd) Otomatik başlatma görevi, UAC sormadan' {
+    $t = Get-ScheduledTask -TaskPath '\' -TaskName FPSMonitor -ErrorAction SilentlyContinue
+    if (-not $t) { return $false, 'görev yok ("Windows ile başlat" kapalı mı?)' }
+    $a = $t.Actions[0]
+    $logon = $t.Triggers[0].CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger'
+    $runKeys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' |
+        ForEach-Object { (Get-ItemProperty $_).PSObject.Properties | Where-Object { "$($_.Value)" -like '*FPSMonitor*' } })
+    $ok = $t.Principal.RunLevel -eq 'Highest' -and $a.Execute -eq $script:exe -and $a.Arguments -eq '--tray' -and $logon -and $runKeys.Count -eq 0
+    return $ok, "oturum açılışında, en yüksek yetki: $($t.Principal.RunLevel), komut: $($a.Execute) $($a.Arguments), Run anahtarında kayıt: $($runKeys.Count)"
+}
+
+Check 'e) Bozuk ayar dosyası (geçici APPDATA)' {
+    $tmp = Join-Path $env:TEMP "fpsmonitor-check-$PID"
+    New-Item -ItemType Directory "$tmp\FPSMonitor" -Force | Out-Null
+    Set-Content "$tmp\FPSMonitor\settings.json" '{ "FontSize": 20, ' -Encoding ASCII
+    $real = Hash $settings
+    $p = Start-App '--tray' $tmp
+    Start-Sleep 6
+    $alive = -not $p.HasExited
+    $bak = Test-Path "$tmp\FPSMonitor\settings.json.bak"
+    $crash = (Test-Path "$tmp\FPSMonitor\error.log") -and (Select-String -Path "$tmp\FPSMonitor\error.log" -Pattern ' (crash|UI|task) \|' -Quiet)
+    (Start-App '--quit').WaitForExit()
+    $closed = $p.WaitForExit(15000)
+    $untouched = (Hash $settings) -eq $real
+    Remove-Item -Recurse -Force $tmp
+    return ($alive -and $bak -and -not $crash -and $closed -and $untouched),
+        "6 sn sonra açık: $alive, .bak oluştu: $bak, hata kaydında çökme: $crash, kapandı: $closed, gerçek ayarlar aynı: $untouched"
+}
+
+Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler, sonra 60 sn ölçer).' -ForegroundColor Yellow
+Check 'f) --fpsprobe 60: "--" oranı %0' {
+    Remove-Item "$data\fpsprobe.txt" -ErrorAction SilentlyContinue
+    $p = Start-App '--fpsprobe 60'
+    if (-not $p.WaitForExit(240000)) { $p.Kill(); return $false, '4 dk içinde bitmedi' }
+    $lines = Get-Content "$data\fpsprobe.txt" -Encoding UTF8 | Select-Object -Skip 1
+    return ($p.ExitCode -eq 0), ($lines -join '; ')
+}
+
+if ($wasRunning) { Start-App '--tray' | Out-Null }
+
+$head = "FPSMonitor $version yayın kontrolü  $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
+        "Setup: $(Split-Path $setup -Leaf)  SHA256 $(Hash $setup)", ''
+$tail = '', "Sonuç: $($counts['Geçti']) geçti, $($counts['Kaldı']) kaldı, $($counts['Atlandı']) atlandı"
+$head + $results + $tail | Set-Content $report -Encoding UTF8
+Write-Host "Rapor: $report"
+Start-Sleep 3
+exit $counts['Kaldı']

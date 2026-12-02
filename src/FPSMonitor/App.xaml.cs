@@ -43,9 +43,19 @@ public partial class App : Application
     {
         // Diagnostics only: no window, no tray icon, no single-instance lock; exit code = failed checks.
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest.Run()); return; }
+        int probe = Array.IndexOf(e.Args, "--fpsprobe"); // --fpsprobe <seconds>, default 60
+        if (probe >= 0)
+        {
+            int seconds = probe + 1 < e.Args.Length && int.TryParse(e.Args[probe + 1], out int n) && n > 0 ? n : 60;
+            Shutdown(FpsProbe.Run(seconds));
+            return;
+        }
 
         mutex = new Mutex(true, InstanceName, out bool first);
         var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Show");
+        var quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Quit");
+        // --quit: close a running FPSMonitor the same way as the tray's Exit (for scripts); never starts one.
+        if (e.Args.Contains("--quit")) { if (!first) quitSignal.Set(); Shutdown(); return; }
         if (!first) { showSignal.Set(); Shutdown(); return; } // already running: bring its window up instead
 
         DispatcherUnhandledException += (_, ex) =>
@@ -98,6 +108,7 @@ public partial class App : Application
         if (!RegisterHotkey(s.GetHotkey())) busyHotkey = s.Hotkey;
 
         new Thread(() => { while (showSignal.WaitOne()) Dispatcher.BeginInvoke(ShowMain); }) { IsBackground = true }.Start();
+        new Thread(() => { if (quitSignal.WaitOne()) Dispatcher.BeginInvoke(Quit); }) { IsBackground = true }.Start();
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick(), Dispatcher).Start();
         new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) =>
         {

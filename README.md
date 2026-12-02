@@ -57,6 +57,7 @@ TR:
 - Hatalar oyunu bölen bir pencere yerine hata kaydına yazılıyor; her hata için bir kez tepsi bildirimi çıkıyor.
 - Ayarlar açılışta denetleniyor: geçersiz değerler varsayılana dönüyor, bozuk ayar dosyası `.bak` olarak yedekleniyor.
 - FPSMonitor çökse ya da kapatılsa da PresentMon arka planda açık kalmıyor.
+- FPSMonitor kapanınca arkasında izleme (ETW) oturumu bırakmıyor. Kalan oturum FPS ölçümünü engelleyebiliyordu.
 - Ayarlar penceresi her dilde 768p ekrana sığıyor; Gelişmiş mod ipucu CPU, GPU ve RAM sensörlerini sayıyor.
 - Lisans bildirimleri tamamlandı: pakete dahil tüm üçüncü taraf bileşenler [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) içinde.
 
@@ -67,6 +68,7 @@ EN:
 - Errors go to the error log instead of a dialog that interrupts the game, with one tray notification per error.
 - Settings are checked on load: invalid values fall back to the defaults and a broken settings file is kept as `.bak`.
 - PresentMon no longer keeps running when FPSMonitor crashes or is closed.
+- FPSMonitor no longer leaves a tracing (ETW) session behind when it closes. A leftover session could block FPS measurement.
 - The settings window fits a 768p screen in every language; the Advanced-mode hint lists CPU, GPU and RAM sensors.
 - Complete license notices: every bundled third-party component is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

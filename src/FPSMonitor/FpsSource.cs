@@ -40,6 +40,9 @@ public sealed class FpsSource : IDisposable
     public int FrameRows => frameRows;
     int frameRows;
 
+    /// <summary>For diagnostics: called for every frame row with its process, frame clock (ms) and arrival tick.</summary>
+    public Action<int, double, long>? RowRead { get; set; }
+
     /// <param name="session">ETW session name; the self-test uses its own so it never stops a running app's session.</param>
     /// <param name="keepAppSession">The self-test sets this while FPSMonitor is open, so the app's live session stays.</param>
     public void Start(string session = AppSession, bool keepAppSession = false)
@@ -97,6 +100,7 @@ public sealed class FpsSource : IDisposable
             frames[pid] = (q, now);
             frameRows++;
         }
+        RowRead?.Invoke(pid, t, now);
     }
 
     /// <summary>Average FPS and frame time over the process's newest half second of frames, or null if no row came for 2 s.</summary>

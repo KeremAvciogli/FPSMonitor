@@ -6,7 +6,7 @@ namespace FPSMonitor;
 public static class Log
 {
     public static string Path { get; set; } = // settable so tests do not write to the real log
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "error.log");
+        System.IO.Path.Combine(Settings.Dir, "error.log");
 
     const long MaxBytes = 1_000_000;
 

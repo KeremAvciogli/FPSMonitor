@@ -516,6 +516,35 @@ public class SelfTestTests
     }
 }
 
+public class FpsProbeTests
+{
+    [Fact]
+    public void Report_gives_the_dash_rate_and_the_average_of_shown_values()
+    {
+        var text = FpsProbe.Format("game", 42, [60, null, 120, 60], @"C:\x\fpsprobe.png");
+        Assert.Contains("Süreç: game (pid 42)", text);
+        Assert.Contains("\"--\" oranı: %25 (1/4 sn), saniyeler: 2", text);
+        Assert.Contains("Ortalama FPS: 80.0", text);
+        Assert.Contains(@"Ekran görüntüsü (3. sn): C:\x\fpsprobe.png", text);
+    }
+
+    [Fact]
+    public void Arrivals_group_rows_into_bursts_around_a_dash()
+    {
+        var text = FpsProbe.Arrivals([(1, 100, 1000), (2, 5, 1010), (1, 110, 1020), (1, 2000, 2500), (1, 9, 9000)], pid: 1, second: 7, at: 2000);
+        Assert.Contains("7. sn \"--\"", text);
+        Assert.Contains("-1000 ms: 3/2, 100.0–110.0", text);
+        Assert.Contains("+500 ms: 1/1, 2000.0–2000.0", text);
+        Assert.DoesNotContain("+7000", text); // outside the window
+    }
+
+    [Fact]
+    public void Report_says_when_no_game_came_to_the_front()
+    {
+        Assert.Contains("oyun bulunamadı", FpsProbe.Format(null, 0, [], null));
+    }
+}
+
 public class OverlayLookTests
 {
     [Fact]

@@ -17,8 +17,7 @@ public static class SelfTest
 
     public record Check(string Name, Result Result, string Detail);
 
-    public static readonly string ReportPath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor", "selftest.txt");
+    public static readonly string ReportPath = Path.Combine(Settings.Dir, "selftest.txt");
 
     const string Session = FpsSource.SelfTestSession; // never the app's own ETW session
     const uint MOD_NOREPEAT = 0x4000; // same flags as App
@@ -34,8 +33,7 @@ public static class SelfTest
         }
 
         bool admin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
-        bool appRunning = Mutex.TryOpenExisting("FPSMonitor.SingleInstance", out var m) && m != null;
-        m?.Dispose();
+        bool appRunning = AppRunning();
 
         Do("Ayar dosyası", CheckSettings);
         Do("PresentMon", () => CheckPresentMon(admin, presentMonSeconds, appRunning));
@@ -49,6 +47,14 @@ public static class SelfTest
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, Format(checks, admin), Encoding.UTF8);
         return checks.Count(c => c.Result == Result.Fail);
+    }
+
+    /// <summary>FPSMonitor is open (its single-instance mutex exists).</summary>
+    public static bool AppRunning()
+    {
+        bool open = Mutex.TryOpenExisting("FPSMonitor.SingleInstance", out var m) && m != null;
+        m?.Dispose();
+        return open;
     }
 
     public static string Format(IReadOnlyList<Check> checks, bool admin)
