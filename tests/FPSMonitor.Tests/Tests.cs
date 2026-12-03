@@ -331,6 +331,63 @@ public class FpsSourceTests
         new FpsSource(stopped.Add).Dispose();
         Assert.Empty(stopped);
     }
+
+    // `count` frames of `ms` for process 42 from frame clock `t`, which advances by `step` (default: the frame time). Returns the next t.
+    static double Frames(FpsSource f, double t, int count, double ms, double step = 0)
+    {
+        for (int k = 0; k < count; k++, t += step > 0 ? step : ms) f.OnLine(Row(42, ms, t), (long)t);
+        return t;
+    }
+
+    [Fact]
+    public void One_percent_low_is_the_mean_of_the_slowest_1_percent_of_frames()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        double t = Frames(f, 0, 490, 2);
+        t = Frames(f, t, 5, 20);
+        t = Frames(f, t, 490, 2);
+        t = Frames(f, t, 5, 10);
+        Frames(f, t, 10, 5);
+        // 1000 frames: the slowest 10 are 5 × 20 ms and 5 × 10 ms, mean 15 ms (the 99th percentile alone would give 10 ms).
+        Assert.Equal(1000 / 15.0, f.OnePercentLow(42)!.Value, 6);
+    }
+
+    [Fact]
+    public void One_percent_low_drops_frames_older_than_30_s_of_frame_clock()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        double t = Frames(f, 0, 200, 50); // 10 s of 20 FPS stutter, then smooth 100 FPS
+        Assert.Equal(20, f.OnePercentLow(42)!.Value, 6);
+        t = Frames(f, t, 2900, 10);       // 29 s later the newest stutter frames still count
+        Assert.True(f.OnePercentLow(42) < 50);
+        Frames(f, t, 101, 10);            // 30 s after the last one they are gone
+        Assert.Equal(100, f.OnePercentLow(42)!.Value, 6);
+    }
+
+    [Fact]
+    public void One_percent_low_is_hidden_under_100_frames()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        double t = Frames(f, 0, 99, 5);
+        Assert.Null(f.OnePercentLow(42));
+        Frames(f, t, 1, 5);
+        Assert.Equal(200, f.OnePercentLow(42)!.Value, 6);
+        Assert.Null(f.OnePercentLow(7));
+    }
+
+    [Fact]
+    public void One_percent_low_keeps_at_most_60000_frames()
+    {
+        var f = new FpsSource();
+        f.OnLine(Header, 0);
+        // 61,000 frames in 6.1 s of frame clock: the 1,000 slow ones are pushed out by the cap, not by age.
+        double t = Frames(f, 0, 1000, 10, step: 0.1);
+        Frames(f, t, FpsSource.LowMaxFrames, 1, step: 0.1);
+        Assert.Equal(1000, f.OnePercentLow(42)!.Value, 6);
+    }
 }
 
 public class JobObjectTests
@@ -508,6 +565,17 @@ public class OverlayTests
         var on = new Settings { GpuPower = true };
         Assert.Contains(("GPU", "97%  71°C  220W"), OverlayWindow.Lines(on, hw, null, []));
         Assert.Contains(("GPU", "97%  71°C"), OverlayWindow.Lines(on, hw with { GpuPower = null }, null, []));
+    }
+
+    [Fact]
+    public void One_percent_low_is_off_by_default_and_ends_the_fps_line()
+    {
+        var hw = new HardwareSource.Snapshot(34, 62, 97, 71, 18, 24, 14, 64);
+        Assert.False(new Settings().OnePercentLow);
+        Assert.Contains(("FPS", "497  2.0 ms"), OverlayWindow.Lines(new Settings(), hw, (497, 2.0), [], 310));
+        var on = new Settings { OnePercentLow = true };
+        Assert.Contains(("FPS", "497  2.0 ms  1% 310"), OverlayWindow.Lines(on, hw, (497, 2.0), [], 310.4));
+        Assert.Contains(("FPS", "497  2.0 ms  1% —"), OverlayWindow.Lines(on, hw, (497, 2.0), [], null));
     }
 }
 

@@ -270,6 +270,8 @@ public sealed class Lang : INotifyPropertyChanged
         ["M_FrameTime"] = [
             "Frame time (ms)", "Kare süresi (ms)", "Frametime (ms)", "Tiempo de fotograma (ms)", "Temps d'image (ms)",
             "Tempo per frame (ms)", "Tempo de quadro (ms)", "Время кадра (мс)", "帧时间 (ms)", "フレームタイム (ms)"],
+        ["M_OnePercentLow"] = ["1% low FPS", "%1 düşük FPS", "1%-Low-FPS", "FPS mínimos (1%)", "FPS 1 % bas", "FPS minimi (1%)",
+            "FPS mínimos (1%)", "FPS 1% минимум", "1% 低帧", "1% Low FPS"],
         ["M_CpuLoad"] = ["CPU usage", "CPU kullanımı", "CPU-Auslastung", "Uso de CPU", "Utilisation CPU", "Utilizzo CPU", "Uso da CPU", "Загрузка CPU", "CPU 占用", "CPU 使用率"],
         ["M_CpuTemp"] = ["CPU temperature", "CPU sıcaklığı", "CPU-Temperatur", "Temperatura de CPU", "Température CPU", "Temperatura CPU", "Temperatura da CPU", "Температура CPU", "CPU 温度", "CPU 温度"],
         ["M_GpuLoad"] = ["GPU usage", "GPU kullanımı", "GPU-Auslastung", "Uso de GPU", "Utilisation GPU", "Utilizzo GPU", "Uso da GPU", "Загрузка GPU", "GPU 占用", "GPU 使用率"],

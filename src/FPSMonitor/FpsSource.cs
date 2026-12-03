@@ -16,6 +16,9 @@ public sealed class FpsSource : IDisposable
     const long SilenceMs = 2000; // wall clock without a row for the process before FPS shows "--"
     const double RankMs = 2000;  // main swapchain = most frames in this much frame-clock time; older frames are dropped
     const double SwitchMs = 1000, Lead = 1.25; // another swapchain becomes main after leading by 25% for a second
+    // 1% low: the main swapchain's frames in the last 30 s of frame clock, at most 60,000 kept; under 100 frames there is no value.
+    public const double LowSpanMs = 30_000;
+    public const int LowMaxFrames = 60_000, LowMinFrames = 100;
 
     sealed class ProcessFrames
     {
@@ -24,8 +27,21 @@ public sealed class FpsSource : IDisposable
         public string? Main, Rival;
         public double Newest = double.MinValue, RivalSince;
         public long Arrived;
+        // Frame times of the main swapchain only, cleared when another becomes main. Queue is a ring buffer; the cap bounds it.
+        public readonly Queue<(double T, double Ms)> Low = new();
 
         public void Add(string chain, double t, double ms)
+        {
+            string? main0 = Main;
+            AddRanked(chain, t, ms);
+            if (Main != main0) Low.Clear();
+            if (chain != Main) return;
+            if (Low.Count == LowMaxFrames) Low.Dequeue();
+            Low.Enqueue((t, ms));
+            while (t - Low.Peek().T > LowSpanMs) Low.Dequeue();
+        }
+
+        void AddRanked(string chain, double t, double ms)
         {
             if (!Chains.TryGetValue(chain, out var q)) Chains[chain] = q = new();
             q.Enqueue((t, ms)); // a swapchain's rows come in frame order
@@ -178,6 +194,26 @@ public sealed class FpsSource : IDisposable
             double newest = q.Max(f => f.T);
             double avg = q.Where(f => newest - f.T <= WindowMs).Average(f => f.Ms);
             return (1000 / avg, avg);
+        }
+    }
+
+    double[] lowSort = [];
+
+    /// <summary>1% low FPS (CapFrameX/FrameView method): 1000 / mean of the slowest 1% of the main swapchain's frame times
+    /// over the last 30 s, or null under 100 frames. Call after Get, which drops a process that went silent.</summary>
+    public double? OnePercentLow(int pid)
+    {
+        lock (frames)
+        {
+            if (!frames.TryGetValue(pid, out var p) || p.Low.Count < LowMinFrames) return null;
+            if (lowSort.Length < p.Low.Count) lowSort = new double[LowMaxFrames]; // allocated once, reused
+            int n = 0;
+            foreach (var f in p.Low) lowSort[n++] = f.Ms;
+            Array.Sort(lowSort, 0, n);
+            int k = n / 100;
+            double sum = 0;
+            for (int i = n - k; i < n; i++) sum += lowSort[i];
+            return 1000 / (sum / k);
         }
     }
 

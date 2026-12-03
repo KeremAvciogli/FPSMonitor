@@ -142,7 +142,7 @@ public partial class App : Application
         if (!show && !ui) return;
 
         var r0 = latest ?? NoReadings;
-        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras);
+        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras, s.OnePercentLow ? fps.OnePercentLow(fg.Pid) : null);
         if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), PawnIoOffer(r0.Snap));
         if (!show) return;
 

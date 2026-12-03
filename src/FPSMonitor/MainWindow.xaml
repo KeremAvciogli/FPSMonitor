@@ -111,9 +111,15 @@
             <!-- What to show -->
             <StackPanel Grid.Column="2">
                 <TextBlock Text="{Binding [Metrics_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
-                <CheckBox IsChecked="{Binding Fps}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="FPS" /></StackPanel>
-                </CheckBox>
+                <!-- 1% low beside FPS: one more row would not fit a 768p screen; MinWidth 0 drops the theme's 120 px so long labels fit -->
+                <WrapPanel>
+                    <CheckBox IsChecked="{Binding Fps}" Margin="0,0,16,0" MinWidth="0">
+                        <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="FPS" /></StackPanel>
+                    </CheckBox>
+                    <CheckBox IsChecked="{Binding OnePercentLow}">
+                        <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="{Binding [M_OnePercentLow], Source={x:Static local:Lang.Current}}" /></StackPanel>
+                    </CheckBox>
+                </WrapPanel>
                 <CheckBox IsChecked="{Binding FrameTime}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#FFD54F" /><TextBlock Text="{Binding [M_FrameTime], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>

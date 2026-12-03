@@ -10,6 +10,7 @@ public class Settings
 {
     public bool Fps { get; set; } = true;
     public bool FrameTime { get; set; } = true;
+    public bool OnePercentLow { get; set; }
     public bool CpuLoad { get; set; } = true;
     public bool CpuTemp { get; set; } = true;
     public bool GpuLoad { get; set; } = true;

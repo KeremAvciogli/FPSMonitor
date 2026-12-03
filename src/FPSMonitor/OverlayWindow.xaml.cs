@@ -64,7 +64,7 @@ public partial class OverlayWindow : Window
 
     /// <summary>Overlay text: fixed groups in Standard order, disabled metrics dropped, missing values as "—".</summary>
     public static List<(string Label, string Value)> Lines(Settings s, HardwareSource.Snapshot hw,
-        (double Fps, double Ms)? fps, IEnumerable<(string, string)> extra)
+        (double Fps, double Ms)? fps, IEnumerable<(string, string)> extra, double? low = null)
     {
         var lines = new List<(string, string)>();
         void Add(string label, params (bool On, string Text)[] parts)
@@ -83,7 +83,8 @@ public partial class OverlayWindow : Window
         Add("CPU", (s.CpuLoad, Pct(hw.CpuLoad)), (s.CpuTemp, Temp(hw.CpuTemp)));
         Add("RAM", (s.Ram, Mem(hw.RamUsedGb, hw.RamTotalGb)));
         Add("FPS", (s.Fps, fps is { } f ? Invariant($"{f.Fps:0}") : "—"),
-                   (s.FrameTime, (fps is { } g ? Invariant($"{g.Ms:0.0}") : "—") + " ms"));
+                   (s.FrameTime, (fps is { } g ? Invariant($"{g.Ms:0.0}") : "—") + " ms"),
+                   (s.OnePercentLow, "1% " + (low is { } l ? Invariant($"{l:0}") : "—")));
         lines.AddRange(extra);
         return lines;
     }
