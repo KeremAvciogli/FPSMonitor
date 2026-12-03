@@ -143,9 +143,9 @@ public partial class App : Application
         if (!show && !ui) return;
 
         var r0 = latest ?? NoReadings;
-        double? low = s.OnePercentLow ? fps.OnePercentLow(fg.Pid) : null;
-        alerts.Update(s, r0.Snap, fgFps?.Fps, low);
-        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras, low, alerts);
+        var low = s.OnePercentLow ? fps.OnePercentLow(fg.Pid) : null;
+        alerts.Update(s, r0.Snap, low?.Avg, low?.Low);
+        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras, low?.Low, alerts);
         if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), PawnIoOffer(r0.Snap));
         if (!show) return;
 

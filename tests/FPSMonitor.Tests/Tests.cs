@@ -350,7 +350,10 @@ public class FpsSourceTests
         t = Frames(f, t, 5, 10);
         Frames(f, t, 10, 5);
         // 1000 frames: the slowest 10 are 5 × 20 ms and 5 × 10 ms, mean 15 ms (the 99th percentile alone would give 10 ms).
-        Assert.Equal(1000 / 15.0, f.OnePercentLow(42)!.Value, 6);
+        var r = f.OnePercentLow(42)!.Value;
+        Assert.Equal(1000 / 15.0, r.Low, 6);
+        // The warning colour compares it with the average FPS of the same 30 s, not the instant FPS: 1000 frames in 2160 ms.
+        Assert.Equal(1000 / 2.16, r.Avg, 6);
     }
 
     [Fact]
@@ -359,11 +362,11 @@ public class FpsSourceTests
         var f = new FpsSource();
         f.OnLine(Header, 0);
         double t = Frames(f, 0, 200, 50); // 10 s of 20 FPS stutter, then smooth 100 FPS
-        Assert.Equal(20, f.OnePercentLow(42)!.Value, 6);
+        Assert.Equal(20, f.OnePercentLow(42)!.Value.Low, 6);
         t = Frames(f, t, 2900, 10);       // 29 s later the newest stutter frames still count
-        Assert.True(f.OnePercentLow(42) < 50);
+        Assert.True(f.OnePercentLow(42)?.Low < 50);
         Frames(f, t, 101, 10);            // 30 s after the last one they are gone
-        Assert.Equal(100, f.OnePercentLow(42)!.Value, 6);
+        Assert.Equal(100, f.OnePercentLow(42)!.Value.Low, 6);
     }
 
     [Fact]
@@ -374,7 +377,7 @@ public class FpsSourceTests
         double t = Frames(f, 0, 99, 5);
         Assert.Null(f.OnePercentLow(42));
         Frames(f, t, 1, 5);
-        Assert.Equal(200, f.OnePercentLow(42)!.Value, 6);
+        Assert.Equal(200, f.OnePercentLow(42)!.Value.Low, 6);
         Assert.Null(f.OnePercentLow(7));
     }
 
@@ -386,7 +389,7 @@ public class FpsSourceTests
         // 61,000 frames in 6.1 s of frame clock: the 1,000 slow ones are pushed out by the cap, not by age.
         double t = Frames(f, 0, 1000, 10, step: 0.1);
         Frames(f, t, FpsSource.LowMaxFrames, 1, step: 0.1);
-        Assert.Equal(1000, f.OnePercentLow(42)!.Value, 6);
+        Assert.Equal(1000, f.OnePercentLow(42)!.Value.Low, 6);
     }
 }
 
@@ -511,6 +514,9 @@ public class HardwareTests
             (SensorType.Power, "GPU PPT", 280), (SensorType.Power, "GPU Package", 300)));
         Assert.Equal(250, GpuPower(HardwareType.GpuAmd, (SensorType.Power, "GPU SoC", 20), (SensorType.Power, "GPU PPT", 280),
             (SensorType.Power, "GPU Core", 250)));
+        // The self-test names the sensor it came from.
+        Assert.Equal("GPU Core", HardwareSource.Pick([R("/gpu/0", HardwareType.GpuAmd, SensorType.Power, "GPU SoC", 20),
+            R("/gpu/0", HardwareType.GpuAmd, SensorType.Power, "GPU Core", 250)]).GpuPowerName);
         // Intel Arc: "GPU Total" is the card, "GPU Package" the chip; an Intel iGPU only has "GPU Power".
         Assert.Equal(190, GpuPower(HardwareType.GpuIntel, (SensorType.Power, "GPU Package", 150), (SensorType.Power, "GPU Total", 190)));
         Assert.Equal(150, GpuPower(HardwareType.GpuIntel, (SensorType.Power, "GPU Package", 150)));
@@ -585,15 +591,15 @@ public class WarningColorTests
     static readonly Settings On = new() { WarningColors = true, OnePercentLow = true, GpuPower = true };
     static HardwareSource.Snapshot Temps(float? cpu, float? gpu) => new(34, cpu, 97, gpu, 18, 24, 14, 64, GpuPower: 220);
 
-    static Alerts After(params (float? Cpu, float? Gpu, double Fps, double? Low)[] ticks)
+    static Alerts After(params (float? Cpu, float? Gpu, double Avg, double? Low)[] ticks)
     {
         var a = new Alerts();
-        foreach (var t in ticks) a.Update(On, Temps(t.Cpu, t.Gpu), t.Fps, t.Low);
+        foreach (var t in ticks) a.Update(On, Temps(t.Cpu, t.Gpu), t.Avg, t.Low);
         return a;
     }
 
     [Fact]
-    public void Thresholds_are_gpu_85_cpu_90_and_low_under_half_the_fps()
+    public void Thresholds_are_gpu_85_cpu_90_and_low_under_half_the_30_s_average_fps()
     {
         Assert.False(new Settings().WarningColors);
         var below = After((89.9f, 84.9f, 100, 50));
@@ -814,10 +820,12 @@ public class FpsProbeTests
     [Fact]
     public void Report_gives_the_dash_rate_and_the_average_of_shown_values()
     {
-        var text = FpsProbe.Format("game", 42, [60, null, 120, 60], @"C:\x\fpsprobe.png");
+        var text = FpsProbe.Format("game", 42, [60, null, 120, 60], @"C:\x\fpsprobe.png", 41.25);
         Assert.Contains("Süreç: game (pid 42)", text);
         Assert.Contains("\"--\" oranı: %25 (1/4 sn), saniyeler: 2", text);
         Assert.Contains("Ortalama FPS: 80.0", text);
+        Assert.Contains("1% low (son 30 sn): 41.3", text);
+        Assert.Contains("1% low (son 30 sn): —", FpsProbe.Format("game", 42, [60], null));
         Assert.Contains(@"Ekran görüntüsü (3. sn): C:\x\fpsprobe.png", text);
     }
 

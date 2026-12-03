@@ -174,6 +174,9 @@ public static class SelfTest
                   !admin ? "okunamadı (yönetici değil)" : pawnIo ? "okunamadı (PawnIO kurulu ama değer yok)" : "okunamadı (PawnIO yok)"));
         list.Add(snap.GpuLoad != null ? new("GPU", Result.Pass, $"{F(snap.GpuLoad, " %")}, {F(snap.GpuTemp, " °C")} ({snap.GpuId})")
                                       : new("GPU", Result.Fail, "ekran kartı okunamadı"));
+        // Not a failure without one: some GPUs (older cards, many iGPUs) have no power sensor, the overlay then hides it.
+        list.Add(snap.GpuPower != null ? new("GPU gücü", Result.Pass, $"{snap.GpuPowerName}: {F(snap.GpuPower, " W")}")
+                                       : new("GPU gücü", Result.Skip, "güç sensörü yok"));
         list.Add(snap.VramUsedGb != null && snap.VramTotalGb != null
             ? new("VRAM", Result.Pass, $"{F(snap.VramUsedGb, "")} / {F(snap.VramTotalGb, " GB")}")
             : new("VRAM", Result.Fail, "okunamadı"));

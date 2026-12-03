@@ -6,7 +6,8 @@ namespace FPSMonitor;
 
 /// <summary>
 /// FPSMonitor.exe --fpsprobe &lt;seconds&gt;: waits up to 2 minutes for a game in front, then reads its FPS once a second
-/// and writes how often it was "--", the average FPS and the path of a mid-run screenshot to fpsprobe.txt.
+/// and writes how often it was "--", the average FPS, the 1% low of the last 30 s and the path of a mid-run screenshot
+/// to fpsprobe.txt.
 /// </summary>
 public static class FpsProbe
 {
@@ -34,7 +35,8 @@ public static class FpsProbe
                 times.Add(now);
                 if (i == seconds / 2) shot = Screenshot(g.Hwnd);
             }
-        var text = new StringBuilder(Format(game?.Name, game?.Pid ?? 0, samples, shot));
+        double? low = game is { } gl ? fps.OnePercentLow(gl.Pid)?.Low : null;
+        var text = new StringBuilder(Format(game?.Name, game?.Pid ?? 0, samples, shot, low));
         lock (rows)
             for (int i = 0; i < samples.Count; i++)
                 if (samples[i] == null) text.Append(Arrivals(rows, game!.Value.Pid, i + 1, times[i]));
@@ -66,7 +68,7 @@ public static class FpsProbe
         return sb.ToString();
     }
 
-    public static string Format(string? process, int pid, IReadOnlyList<double?> samples, string? shot)
+    public static string Format(string? process, int pid, IReadOnlyList<double?> samples, string? shot, double? low = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"FPSMonitor {typeof(FpsProbe).Assembly.GetName().Version?.ToString(3)} fpsprobe  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
@@ -79,6 +81,7 @@ public static class FpsProbe
             $"\"--\" oranı: %{(samples.Count == 0 ? 0 : 100.0 * dashes / samples.Count):0} ({dashes}/{samples.Count} sn)")
             + (dashes > 0 ? $", saniyeler: {string.Join(", ", dashSeconds)}" : ""));
         sb.AppendLine(shown.Count == 0 ? "Ortalama FPS: —" : FormattableString.Invariant($"Ortalama FPS: {shown.Average():0.0}"));
+        sb.AppendLine(low is { } l ? FormattableString.Invariant($"1% low (son 30 sn): {l:0.0}") : "1% low (son 30 sn): —");
         sb.AppendLine($"Ekran görüntüsü ({samples.Count / 2 + 1}. sn): {shot ?? "alınmadı"}");
         return sb.ToString();
     }

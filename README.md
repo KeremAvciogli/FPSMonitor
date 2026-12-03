@@ -2,7 +2,7 @@
 
 # FPSMonitor
 
-A dead-simple in-game overlay: FPS, CPU and GPU usage/temperature, VRAM and RAM — in the corner you choose.
+A dead-simple in-game overlay: FPS, CPU and GPU usage/temperature, GPU power (W), VRAM and RAM — in the corner you choose.
 Think RivaTuner, without the 200 settings. Works on NVIDIA, AMD and Intel.
 Available in English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 中文 and 日本語.
 
@@ -23,7 +23,7 @@ FPS   144  6.9 ms
 2. Oyunu aç (tam ekran ya da pencereli): overlay kendiliğinden görünür. Varsayılan kısayol **Ctrl+Shift+O** ile istediğin an aç/kapa; kısayol ayarlardan değiştirilebilir (**Göster / gizle kısayolu** kutusuna tıklayıp yeni kombinasyona bas).
 3. Açılan pencereden ayarla (kapatınca tepside çalışmaya devam eder; geri açmak için tepsi simgesine çift tıkla):
    - **Ekranda nerede dursun?** Hazır köşelerden birini seç ya da **Sürükleyerek taşı**'ya basıp penceredeki küçük ekranda göstergeyi sürükle (overlay ekrandaysa o da anında birlikte kayar). **Kenarda küçük boşluk bırak** seçeneğiyle ekran kenarına yapışık ya da biraz içeride durabilir.
-   - **Neler görünsün?** Hangi değerlerin görüneceği. 1% low: son 30 saniyedeki en yavaş %1 karenin ortalaması (kare tabanlı, CapFrameX/FrameView yöntemi). **Uyarı renkleri** (varsayılan kapalı): GPU 85 °C ve üstü, CPU 90 °C ve üstü kırmızı; 1% low, FPS'in yarısının altındaysa sarı. Renk, değer 2 °C (1% low için FPS'in %5'i) geri inene kadar sürer.
+   - **Neler görünsün?** Hangi değerlerin görüneceği. 1% low: son 30 saniyedeki en yavaş %1 karenin ortalaması (kare tabanlı, CapFrameX/FrameView yöntemi). **Uyarı renkleri** (varsayılan kapalı): GPU 85 °C ve üstü, CPU 90 °C ve üstü kırmızı; 1% low, son 30 saniyenin ortalama FPS'inin yarısının altındaysa sarı. Renk, değer 2 °C (1% low için ortalama FPS'in %5'i) geri inene kadar sürer.
    - **Mod**: *Standart* (sade) veya *Gelişmiş* → "Sensörleri seç…" ile CPU, GPU ve RAM sensörlerinden (çekirdek başına sıcaklık, MHz, Watt, yük vb.) istediğini ekleyebilirsin.
    - **Dil**: sağ üstteki listeden seç (10 dil). İlk açılışta Windows'un dili kullanılır.
    - **Ne zaman görünsün?** *Oyun açıkken* (varsayılan), *Hep göster* ya da *Gösterme*; aynı anda yalnızca biri seçili olabilir.
@@ -34,7 +34,7 @@ FPS   144  6.9 ms
 **CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulum sırasında internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the FPS turns yellow; the color holds until the value is 2 °C (5% of the FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the average FPS of the last 30 seconds turns yellow; the color holds until the value is 2 °C (5% of the average FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
 CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
 
 ## Limitations
@@ -48,6 +48,21 @@ Bir hata olursa ayrıntılar `%APPDATA%\FPSMonitor\error.log` dosyasına yazıl�
 Errors are written to `%APPDATA%\FPSMonitor\error.log`; send that file.
 
 ## Sürüm notları / Changelog
+
+### 1.5.0
+TR:
+- GPU gücü: GPU satırında ekran kartının çektiği güç Watt olarak görünebiliyor (varsayılan kapalı, "Neler görünsün?" bölümünden açılır).
+- 1% low: FPS satırında son 30 saniyedeki en yavaş %1 karenin FPS'i görünebiliyor; takılmaları ortalama FPS'ten daha iyi gösterir (varsayılan kapalı).
+- Uyarı renkleri: GPU 85 °C, CPU 90 °C ve üstünde kırmızı; 1% low son 30 saniyenin ortalama FPS'inin yarısının altına düşerse sarı (varsayılan kapalı).
+- Birden çok çizim zinciri (swapchain) kullanan oyunlarda FPS artık doğru: FPS, oyunun en çok kare çizen asıl görüntüsünü izliyor; ek pencere ya da katmanların kareleri FPS'e karışmıyor.
+- FPS ölçümü PresentMon'un farklı sürümlerine karşı daha sağlam: sütun adları büyük/küçük harf ve boşluk farkı gözetmeden eşleniyor; gereken bir sütun yoksa sessizce bozulmak yerine hata kaydına bir kez yazılıyor.
+
+EN:
+- GPU power: the GPU line can show the graphics card's power draw in watts (off by default, turn it on under "What to show?").
+- 1% low: the FPS line can show the FPS of the slowest 1% of frames over the last 30 seconds; it shows stutter better than average FPS (off by default).
+- Warning colors: GPU at 85 °C and CPU at 90 °C or more turn red; a 1% low under half the average FPS of the last 30 seconds turns yellow (off by default).
+- Correct FPS in games that use more than one swap chain: FPS follows the game's main picture (the one drawing the most frames); frames from extra windows or layers no longer mix in.
+- FPS capture copes better with different PresentMon versions: column names are matched ignoring case and spaces, and a missing required column is written to the error log once instead of failing silently.
 
 ### 1.4.1
 TR:

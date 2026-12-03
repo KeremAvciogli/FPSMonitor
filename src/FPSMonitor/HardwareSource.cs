@@ -9,8 +9,10 @@ public sealed class HardwareSource : IDisposable
 
     /// <param name="GpuId">The GPU shown on the overlay, so the next update can skip the others.</param>
     /// <param name="GpuPower">Watts of that GPU; null when it has no power sensor.</param>
+    /// <param name="GpuPowerName">The sensor GpuPower came from, for the self-test.</param>
     public record Snapshot(float? CpuLoad, float? CpuTemp, float? GpuLoad, float? GpuTemp,
-        float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb, string? GpuId = null, float? GpuPower = null);
+        float? VramUsedGb, float? VramTotalGb, float? RamUsedGb, float? RamTotalGb, string? GpuId = null, float? GpuPower = null,
+        string? GpuPowerName = null);
 
     readonly Computer pc = new() { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true };
     long lastIdle, lastKernel, lastUser;
@@ -83,8 +85,9 @@ public sealed class HardwareSource : IDisposable
     public static Snapshot Pick(IEnumerable<Reading> all)
     {
         var list = all.ToList();
-        float? Find(Func<Reading, bool> where, params string[] names) =>
-            names.Select(n => list.FirstOrDefault(r => where(r) && r.Name == n)?.Value).FirstOrDefault(v => v != null);
+        Reading? FindReading(Func<Reading, bool> where, params string[] names) =>
+            names.Select(n => list.FirstOrDefault(r => where(r) && r.Name == n)).FirstOrDefault(r => r?.Value != null);
+        float? Find(Func<Reading, bool> where, params string[] names) => FindReading(where, names)?.Value;
 
         bool Cpu(Reading r) => r.Type == HardwareType.Cpu;
         var cpuTemp = Find(r => Cpu(r) && r.Kind == SensorType.Temperature, CpuTempNames);
@@ -99,7 +102,7 @@ public sealed class HardwareSource : IDisposable
         bool G(Reading r) => r.Hw == gpu;
         float? Gb(float? mb) => mb / 1024;
         var gpuPower = gpu == null ? null
-            : Find(r => G(r) && r.Kind == SensorType.Power, GpuPowerNames[list.First(G).Type]);
+            : FindReading(r => G(r) && r.Kind == SensorType.Power, GpuPowerNames[list.First(G).Type]);
 
         // "/ram" is physical memory; "/vram" is LHM's virtual memory.
         bool Ram(Reading r) => r.Type == HardwareType.Memory && r.Hw == "/ram" && r.Kind == SensorType.Data;
@@ -115,7 +118,8 @@ public sealed class HardwareSource : IDisposable
             ramUsed,
             ramUsed + Find(Ram, "Memory Available"),
             gpu,
-            gpuPower);
+            gpuPower?.Value,
+            gpuPower?.Name);
     }
 
     public void Dispose() => pc.Close();

@@ -200,20 +200,22 @@ public sealed class FpsSource : IDisposable
     double[] lowSort = [];
 
     /// <summary>1% low FPS (CapFrameX/FrameView method): 1000 / mean of the slowest 1% of the main swapchain's frame times
-    /// over the last 30 s, or null under 100 frames. Call after Get, which drops a process that went silent.</summary>
-    public double? OnePercentLow(int pid)
+    /// over the last 30 s, with the average FPS of the same frames (1000 / mean frame time) for the warning colour,
+    /// or null under 100 frames. Call after Get, which drops a process that went silent.</summary>
+    public (double Low, double Avg)? OnePercentLow(int pid)
     {
         lock (frames)
         {
             if (!frames.TryGetValue(pid, out var p) || p.Low.Count < LowMinFrames) return null;
             if (lowSort.Length < p.Low.Count) lowSort = new double[LowMaxFrames]; // allocated once, reused
             int n = 0;
-            foreach (var f in p.Low) lowSort[n++] = f.Ms;
+            double all = 0;
+            foreach (var f in p.Low) { lowSort[n++] = f.Ms; all += f.Ms; }
             Array.Sort(lowSort, 0, n);
             int k = n / 100;
             double sum = 0;
             for (int i = n - k; i < n; i++) sum += lowSort[i];
-            return 1000 / (sum / k);
+            return (1000 / (sum / k), 1000 / (all / n));
         }
     }
 

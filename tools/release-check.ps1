@@ -6,7 +6,8 @@
 #   -Setup  checks the given setup file
 # Asks for admin once (UAC), then writes dist\release-check-<version or tag>.txt with Geçti/Kaldı per check;
 # its first line is the SHA256 of the tested setup.
-# The real settings file is only read (a broken one is tried in a throwaway APPDATA). Exit code = failed checks.
+# The real settings file is only read (a broken one is tried in a throwaway APPDATA); f) changes three boxes for its
+# measurement and restores the file afterwards. Exit code = failed checks.
 param([string]$Tag, [string]$Setup)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -183,18 +184,35 @@ Check 'e) Bozuk ayar dosyası (geçici APPDATA)' {
 
 Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler, sonra 60 sn ölçer).' -ForegroundColor Yellow
 # Measured while the installed app runs, so its overlay is in the screenshot; the probe uses its own ETW session.
+# For the screenshot the overlay shows GPU power, 1% low and warning colors: the settings file is copied first
+# and put back byte for byte once the app has closed (removed if there was none).
 Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0' {
     $shot = "$root\dist\fpsprobe-$version.png"
     Remove-Item "$data\fpsprobe.txt", "$data\fpsprobe.png", $shot -ErrorAction SilentlyContinue
-    $script:app = Start-App ''
-    if (-not (WaitFor { (PresentMons).Count -gt 0 } 15)) { return $false, 'uygulamanın PresentMon''u 15 sn içinde başlamadı' }
-    $appPm = (PresentMons).Id
-    $p = Start-App '--fpsprobe 60'
-    if (-not $p.WaitForExit(240000)) { $p.Kill(); return $false, '4 dk içinde bitmedi' }
-    # Every PresentMon of the app still runs and its session is still there.
-    $kept = @(Get-Process -Id $appPm -ErrorAction SilentlyContinue).Count -eq @($appPm).Count -and ((Sessions) -contains 'FPSMonitor')
-    (Start-App '--quit').WaitForExit()
-    $closed = $script:app.WaitForExit(15000)
+    $backup = "$settings.release-check"
+    $had = Test-Path $settings
+    if ($had) { Copy-Item $settings $backup -Force }
+    try {
+        $s = if ($had) { Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json } else { New-Object PSObject }
+        foreach ($box in 'GpuPower', 'OnePercentLow', 'WarningColors') { $s | Add-Member -NotePropertyName $box -NotePropertyValue $true -Force }
+        New-Item -ItemType Directory $data -Force | Out-Null
+        $s | ConvertTo-Json -Depth 10 | Set-Content $settings -Encoding UTF8
+
+        $script:app = Start-App ''
+        if (-not (WaitFor { (PresentMons).Count -gt 0 } 15)) { return $false, 'uygulamanın PresentMon''u 15 sn içinde başlamadı' }
+        $appPm = (PresentMons).Id
+        $p = Start-App '--fpsprobe 60'
+        if (-not $p.WaitForExit(240000)) { $p.Kill(); return $false, '4 dk içinde bitmedi' }
+        # Every PresentMon of the app still runs and its session is still there.
+        $kept = @(Get-Process -Id $appPm -ErrorAction SilentlyContinue).Count -eq @($appPm).Count -and ((Sessions) -contains 'FPSMonitor')
+        (Start-App '--quit').WaitForExit()
+        $closed = $script:app.WaitForExit(15000)
+    }
+    finally {
+        # An early return leaves the app open: close it first so it cannot save over the restored file.
+        if ($script:app -and -not $script:app.HasExited) { (Start-App '--quit').WaitForExit(); $script:app.WaitForExit(15000) | Out-Null }
+        if ($had) { Move-Item $backup $settings -Force } else { Remove-Item $settings -ErrorAction SilentlyContinue }
+    }
     if (Test-Path "$data\fpsprobe.png") { Copy-Item "$data\fpsprobe.png" $shot }
     $lines = Get-Content "$data\fpsprobe.txt" -Encoding UTF8 | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^Ekran görüntüsü' }
     $shotText = if (Test-Path $shot) { $shot } else { 'alınmadı' }
