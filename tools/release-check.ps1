@@ -4,7 +4,7 @@
 #   (none)  checks dist\FPSMonitor-Setup-<csproj version>.exe
 #   -Tag    downloads the setup of that tag's GitHub release (drafts too) with gh into dist\<tag>\ and checks it
 #   -Setup  checks the given setup file
-# Asks for admin once (UAC), then writes dist\release-check-<version or tag>.txt with Geçti/Kaldı per check;
+# Elevates itself once (UAC may ask, depending on its setting), then writes dist\release-check-<version or tag>.txt with Geçti/Kaldı per check;
 # its first line is the SHA256 of the tested setup.
 # The real settings file is only read (a broken one is tried in a throwaway APPDATA); f) changes three boxes for its
 # measurement and restores the file afterwards. Exit code = failed checks.
@@ -87,6 +87,47 @@ function WaitFor([scriptblock]$condition, [double]$seconds) {
 }
 
 function Hash([string]$path) { if (Test-Path $path) { (Get-FileHash $path).Hash } }
+
+# For f): is the app's overlay window shown, wholly on one screen, and which process owns the foreground window.
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class ReleaseCheckWin {
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT Monitor, Work; public int Flags; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    public static bool OverlayShown(int pid) {
+        SetThreadDpiAwarenessContext(new IntPtr(-4)); // per-monitor v2: window and screen in the same physical pixels
+        for (IntPtr h = IntPtr.Zero; (h = FindWindowEx(IntPtr.Zero, h, null, "FPSMonitor Overlay")) != IntPtr.Zero; ) {
+            uint owner;
+            GetWindowThreadProcessId(h, out owner);
+            if (owner != pid) continue;
+            RECT r;
+            MONITORINFO m = new MONITORINFO();
+            m.cbSize = Marshal.SizeOf(m);
+            IntPtr mon = MonitorFromWindow(h, 0); // 0 = null when the window is on no screen
+            return IsWindowVisible(h) && GetWindowRect(h, out r) && r.Right > r.Left && r.Bottom > r.Top
+                && mon != IntPtr.Zero && GetMonitorInfo(mon, ref m)
+                && r.Left >= m.Monitor.Left && r.Top >= m.Monitor.Top && r.Right <= m.Monitor.Right && r.Bottom <= m.Monitor.Bottom;
+        }
+        return false;
+    }
+
+    public static int ForegroundPid() {
+        uint pid;
+        GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        return (int)pid;
+    }
+}
+'@
 
 function NewLogText([long]$from) {
     if (-not (Test-Path $log)) { return '' }
@@ -186,7 +227,9 @@ Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler, sonra 
 # Measured while the installed app runs, so its overlay is in the screenshot; the probe uses its own ETW session.
 # For the screenshot the overlay shows GPU power, 1% low and warning colors: the settings file is copied first
 # and put back byte for byte once the app has closed (removed if there was none).
-Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0' {
+# Started with --tray so the settings window cannot cover the game. Once a second during the probe it records whether
+# the overlay is shown and which process is in front; over the 60 s measurement both must hold every time.
+Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0, overlay oyunun önünde' {
     $shot = "$root\dist\fpsprobe-$version.png"
     Remove-Item "$data\fpsprobe.txt", "$data\fpsprobe.png", $shot -ErrorAction SilentlyContinue
     $backup = "$settings.release-check"
@@ -198,11 +241,21 @@ Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0' {
         New-Item -ItemType Directory $data -Force | Out-Null
         $s | ConvertTo-Json -Depth 10 | Set-Content $settings -Encoding UTF8
 
-        $script:app = Start-App ''
+        $script:app = Start-App '--tray'
         if (-not (WaitFor { (PresentMons).Count -gt 0 } 15)) { return $false, 'uygulamanın PresentMon''u 15 sn içinde başlamadı' }
         $appPm = (PresentMons).Id
         $p = Start-App '--fpsprobe 60'
-        if (-not $p.WaitForExit(240000)) { $p.Kill(); return $false, '4 dk içinde bitmedi' }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $seen = New-Object System.Collections.Generic.List[object]
+        while (-not $p.WaitForExit(1000)) {
+            if ($clock.Elapsed.TotalMinutes -ge 4) { $p.Kill(); return $false, '4 dk içinde bitmedi' }
+            $front = [ReleaseCheckWin]::ForegroundPid()
+            $seen.Add([pscustomobject]@{ T = $clock.Elapsed.TotalSeconds; Overlay = [ReleaseCheckWin]::OverlayShown($script:app.Id)
+                Pid = $front; Name = (Get-Process -Id $front -ErrorAction SilentlyContinue).ProcessName })
+        }
+        # The measurement is the probe's last 60 s; 2 s off each end for the game wait before it and the report after it.
+        $end = $clock.Elapsed.TotalSeconds
+        $measured = @($seen | Where-Object { $_.T -ge $end - 58 -and $_.T -le $end - 2 })
         # Every PresentMon of the app still runs and its session is still there.
         $kept = @(Get-Process -Id $appPm -ErrorAction SilentlyContinue).Count -eq @($appPm).Count -and ((Sessions) -contains 'FPSMonitor')
         (Start-App '--quit').WaitForExit()
@@ -216,8 +269,14 @@ Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0' {
     if (Test-Path "$data\fpsprobe.png") { Copy-Item "$data\fpsprobe.png" $shot }
     $lines = Get-Content "$data\fpsprobe.txt" -Encoding UTF8 | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^Ekran görüntüsü' }
     $shotText = if (Test-Path $shot) { $shot } else { 'alınmadı' }
-    return ($p.ExitCode -eq 0 -and $kept -and $closed),
-        "$($lines -join '; '); uygulamanın PresentMon'u ve oturumu yerinde: $kept; ekran görüntüsü: $shotText"
+    $gamePid = if (($lines -join "`n") -match 'Süreç: .+ \(pid (\d+)\)') { [int]$Matches[1] }
+    $overlay = $measured.Count -gt 0 -and @($measured | Where-Object { -not $_.Overlay }).Count -eq 0
+    $gameInFront = $gamePid -and $measured.Count -gt 0 -and @($measured | Where-Object { $_.Pid -ne $gamePid }).Count -eq 0
+    $fronts = @($measured | ForEach-Object { if ($_.Name) { $_.Name } else { "pid $($_.Pid)" } } | Select-Object -Unique)
+    $frontText = if ($fronts.Count) { $fronts -join ', ' } else { 'ölçülmedi' }
+    return ($p.ExitCode -eq 0 -and $kept -and $closed -and $overlay -and $gameInFront),
+        ("$($lines -join '; '); overlay görünür: $(if ($overlay) { 'evet' } else { 'hayır' }); öndeki süreç: $frontText; " +
+         "uygulamanın PresentMon'u ve oturumu yerinde: $kept; ekran görüntüsü: $shotText")
 }
 
 if ($wasRunning) { Start-App '--tray' | Out-Null }
