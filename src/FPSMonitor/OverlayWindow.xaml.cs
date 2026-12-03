@@ -60,7 +60,8 @@ public partial class OverlayWindow : Window
         foreach (var (label, value) in lines)
         {
             if (text.Inlines.Count > 0) text.Inlines.Add(new LineBreak());
-            text.Inlines.Add(new Run(label.PadRight(width)) { Foreground = single ?? LabelColors.GetValueOrDefault(label, ExtraColor) });
+            var labelColor = single ?? LabelColors.GetValueOrDefault(label, ExtraColor);
+            text.Inlines.Add(new Run(label.PadRight(width)) { Foreground = labelColor });
             var plain = single ?? Brushes.White;
             int i = value.IndexOfAny([Hot, Low]);
             if (i < 0)
@@ -70,14 +71,12 @@ public partial class OverlayWindow : Window
             }
             int end = value.IndexOf("  ", i, StringComparison.Ordinal);
             if (end < 0) end = value.Length;
-            // In the same colour as the rest of the text a warning would not stand out, so it is bold instead.
-            var warn = value[i] == Hot ? "red" : "yellow";
+            // In a colour the line already has (its label or its text) a warning would not stand out, so it is bold instead:
+            // e.g. the yellow 1% low beside the yellow FPS label of "colorful".
+            var warn = Brush(TextColors.First(c => c.Code == (value[i] == Hot ? "red" : "yellow")).Hex);
+            bool same = Same(warn, labelColor) || Same(warn, plain);
             text.Inlines.Add(new Run(value[..i]) { Foreground = plain });
-            text.Inlines.Add(new Run(value[(i + 1)..end])
-            {
-                Foreground = Brush(TextColors.First(c => c.Code == warn).Hex),
-                FontWeight = warn == colorCode ? FontWeights.Bold : FontWeights.Normal,
-            });
+            text.Inlines.Add(new Run(value[(i + 1)..end]) { Foreground = warn, FontWeight = same ? FontWeights.Bold : FontWeights.Normal });
             text.Inlines.Add(new Run(value[end..]) { Foreground = plain });
         }
     }
@@ -110,6 +109,8 @@ public partial class OverlayWindow : Window
         lines.AddRange(extra);
         return lines;
     }
+
+    static bool Same(Brush a, Brush b) => ((SolidColorBrush)a).Color == ((SolidColorBrush)b).Color;
 
     static Brush Brush(string hex)
     {

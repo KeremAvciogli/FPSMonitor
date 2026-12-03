@@ -223,12 +223,14 @@ Check 'e) Bozuk ayar dosyası (geçici APPDATA)' {
         "6 sn sonra açık: $alive, .bak oluştu: $bak, hata kaydında çökme: $crash, kapandı: $closed, gerçek ayarlar aynı: $untouched"
 }
 
-Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler, sonra 60 sn ölçer).' -ForegroundColor Yellow
+Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler; oyun 3 sn kesintisiz önde kalınca 60 sn ölçer).' -ForegroundColor Yellow
 # Measured while the installed app runs, so its overlay is in the screenshot; the probe uses its own ETW session.
 # For the screenshot the overlay shows GPU power, 1% low and warning colors: the settings file is copied first
 # and put back byte for byte once the app has closed (removed if there was none).
-# Started with --tray so the settings window cannot cover the game. Once a second during the probe it records whether
-# the overlay is shown and which process is in front; over the 60 s measurement both must hold every time.
+# Started with --tray so the settings window cannot cover the game. The probe measures once the game has been in front
+# for 3 s without a break. Once a second this records whether the overlay is shown and which process is in front:
+# over the 60 s measurement the game must be in front at least 95 % of the time, and the overlay shown at least 95 %
+# of the time the game is in front (a one-second blip such as the task switcher does not fail it).
 Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0, overlay oyunun önünde' {
     $shot = "$root\dist\fpsprobe-$version.png"
     Remove-Item "$data\fpsprobe.txt", "$data\fpsprobe.png", $shot -ErrorAction SilentlyContinue
@@ -270,13 +272,17 @@ Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0, overlay oyunun önü
     $lines = Get-Content "$data\fpsprobe.txt" -Encoding UTF8 | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^Ekran görüntüsü' }
     $shotText = if (Test-Path $shot) { $shot } else { 'alınmadı' }
     $gamePid = if (($lines -join "`n") -match 'Süreç: .+ \(pid (\d+)\)') { [int]$Matches[1] }
-    $overlay = $measured.Count -gt 0 -and @($measured | Where-Object { -not $_.Overlay }).Count -eq 0
-    $gameInFront = $gamePid -and $measured.Count -gt 0 -and @($measured | Where-Object { $_.Pid -ne $gamePid }).Count -eq 0
-    $fronts = @($measured | ForEach-Object { if ($_.Name) { $_.Name } else { "pid $($_.Pid)" } } | Select-Object -Unique)
+    $inFront = @($measured | Where-Object { $gamePid -and $_.Pid -eq $gamePid })
+    $shown = @($inFront | Where-Object { $_.Overlay }).Count
+    $gameInFront = $measured.Count -gt 0 -and $inFront.Count -ge 0.95 * $measured.Count
+    $overlay = $inFront.Count -gt 0 -and $shown -ge 0.95 * $inFront.Count
+    # Seconds per foreground process (one sample a second), most first.
+    $fronts = @($measured | Group-Object { if ($_.Name) { $_.Name } else { "pid $($_.Pid)" } } | Sort-Object Count -Descending |
+        ForEach-Object { "$($_.Name) $($_.Count) sn" })
     $frontText = if ($fronts.Count) { $fronts -join ', ' } else { 'ölçülmedi' }
     return ($p.ExitCode -eq 0 -and $kept -and $closed -and $overlay -and $gameInFront),
-        ("$($lines -join '; '); overlay görünür: $(if ($overlay) { 'evet' } else { 'hayır' }); öndeki süreç: $frontText; " +
-         "uygulamanın PresentMon'u ve oturumu yerinde: $kept; ekran görüntüsü: $shotText")
+        ("$($lines -join '; '); overlay görünür: $(if ($overlay) { 'evet' } else { 'hayır' }) (oyun öndeyken $shown/$($inFront.Count) sn); " +
+         "öndeki süreç: $frontText; uygulamanın PresentMon'u ve oturumu yerinde: $kept; ekran görüntüsü: $shotText")
 }
 
 if ($wasRunning) { Start-App '--tray' | Out-Null }

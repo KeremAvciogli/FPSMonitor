@@ -5,7 +5,7 @@ using System.Text;
 namespace FPSMonitor;
 
 /// <summary>
-/// FPSMonitor.exe --fpsprobe &lt;seconds&gt;: waits up to 2 minutes for a game in front, then reads its FPS once a second
+/// FPSMonitor.exe --fpsprobe &lt;seconds&gt;: waits up to 2 minutes for a game that stays in front for 3 s, then reads its FPS once a second
 /// and writes how often it was "--", the average FPS, the 1% low of the last 30 s and the path of a mid-run screenshot
 /// to fpsprobe.txt.
 /// </summary>
@@ -13,7 +13,7 @@ public static class FpsProbe
 {
     public static readonly string ReportPath = Path.Combine(Settings.Dir, "fpsprobe.txt");
     static readonly string ShotPath = Path.Combine(Settings.Dir, "fpsprobe.png");
-    static readonly TimeSpan GameWait = TimeSpan.FromMinutes(2);
+    static readonly TimeSpan GameWait = TimeSpan.FromMinutes(2), GameSteady = TimeSpan.FromSeconds(3);
 
     /// <returns>0 when a game was found and its FPS never showed "--", otherwise 1 (process exit code).</returns>
     public static int Run(int seconds)
@@ -89,11 +89,16 @@ public static class FpsProbe
     static (IntPtr Hwnd, int Pid, string Name)? WaitForGame(FpsSource fps)
     {
         var clock = Stopwatch.StartNew();
+        int candidate = 0;
+        var since = TimeSpan.Zero;
         while (clock.Elapsed < GameWait)
         {
             var (hwnd, pid) = Native.Foreground();
             string name = ProcessName(pid);
-            if (pid != 0 && GameDetector.IsGame(name, fps.Get(pid))) return (hwnd, pid, name);
+            bool game = pid != 0 && GameDetector.IsGame(name, fps.Get(pid));
+            // The same game in front for GameSteady without a break, so the measurement does not start mid alt-tab.
+            if (!game || pid != candidate) { candidate = game ? pid : 0; since = clock.Elapsed; }
+            else if (clock.Elapsed - since >= GameSteady) return (hwnd, pid, name);
             Thread.Sleep(250);
         }
         return null;

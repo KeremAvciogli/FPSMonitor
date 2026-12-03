@@ -641,7 +641,7 @@ public class WarningColorTests
 
     [Theory]
     [InlineData("white", false, false)]
-    [InlineData("colorful", false, false)]
+    [InlineData("colorful", false, true)] // the 1% low is yellow like the FPS label
     [InlineData("red", true, false)]
     [InlineData("yellow", false, true)]
     public void Warned_value_is_bold_when_the_text_has_the_same_color(string color, bool hotBold, bool lowBold)
@@ -660,6 +660,32 @@ public class WarningColorTests
         // The rest of the line keeps the chosen text color and weight.
         Assert.All(runs.Where(r => r.Text is "97%  " or "  220W" or "144  "), r => Assert.False(r.Bold));
         Assert.Equal(runs.Single(r => r.Text == "97%  ").Color, runs.Single(r => r.Text == "  220W").Color);
+    }
+
+    [Fact]
+    public void In_every_text_color_and_line_a_warning_differs_from_the_line_colors_or_is_bold()
+    {
+        string[] labels = ["GPU", "VRAM", "CPU", "RAM", "FPS", "Core #1"]; // the last one: an Advanced-mode sensor
+        var wrong = Ui.Run(() =>
+        {
+            var found = new List<string>();
+            foreach (var (mode, _) in OverlayWindow.TextColors)
+                foreach (var label in labels)
+                    foreach (var mark in new[] { OverlayWindow.Hot, OverlayWindow.Low })
+                    {
+                        var tb = new System.Windows.Controls.TextBlock();
+                        OverlayWindow.Fill(tb, [(label, $"1  {mark}2  3")], mode);
+                        var runs = tb.Inlines.OfType<System.Windows.Documents.Run>().ToList();
+                        static System.Windows.Media.Color C(System.Windows.Documents.Run r) => ((System.Windows.Media.SolidColorBrush)r.Foreground).Color;
+                        var warn = runs.Single(r => r.Text == "2");
+                        // The line's own colors: its label and the rest of its text.
+                        bool same = runs.Where(r => r != warn).Any(r => C(r) == C(warn));
+                        if ((warn.FontWeight == System.Windows.FontWeights.Bold) != same)
+                            found.Add($"{mode}/{label}/{(mark == OverlayWindow.Hot ? "red" : "yellow")}: same color {same}, bold {!same}");
+                    }
+            return found;
+        });
+        Assert.Empty(wrong);
     }
 }
 
