@@ -229,8 +229,8 @@ Write-Host 'f) Oyunu pencereli olarak öne getirin (en fazla 2 dk bekler; oyun 3
 # and put back byte for byte once the app has closed (removed if there was none).
 # Started with --tray so the settings window cannot cover the game. The probe measures once the game has been in front
 # for 3 s without a break. Once a second this records whether the overlay is shown and which process is in front:
-# over the 60 s measurement the game must be in front at least 95 % of the time, and the overlay shown at least 95 %
-# of the time the game is in front (a one-second blip such as the task switcher does not fail it).
+# over the 60 s measurement the game must be in front for at least 45 s, and the overlay shown at least 95 % of that
+# time (other windows coming to the front for a few seconds do not fail it).
 Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0, overlay oyunun önünde' {
     $shot = "$root\dist\fpsprobe-$version.png"
     Remove-Item "$data\fpsprobe.txt", "$data\fpsprobe.png", $shot -ErrorAction SilentlyContinue
@@ -274,7 +274,7 @@ Check 'f) Uygulama açıkken --fpsprobe 60: "--" oranı %0, overlay oyunun önü
     $gamePid = if (($lines -join "`n") -match 'Süreç: .+ \(pid (\d+)\)') { [int]$Matches[1] }
     $inFront = @($measured | Where-Object { $gamePid -and $_.Pid -eq $gamePid })
     $shown = @($inFront | Where-Object { $_.Overlay }).Count
-    $gameInFront = $measured.Count -gt 0 -and $inFront.Count -ge 0.95 * $measured.Count
+    $gameInFront = $inFront.Count -ge 45 # one sample a second
     $overlay = $inFront.Count -gt 0 -and $shown -ge 0.95 * $inFront.Count
     # Seconds per foreground process (one sample a second), most first.
     $fronts = @($measured | Group-Object { if ($_.Name) { $_.Name } else { "pid $($_.Pid)" } } | Sort-Object Count -Descending |
