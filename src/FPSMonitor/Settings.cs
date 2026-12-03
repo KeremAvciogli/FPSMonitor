@@ -18,6 +18,8 @@ public class Settings
     public bool GpuPower { get; set; }
     public bool Vram { get; set; } = true;
     public bool Ram { get; set; } = true;
+    /// <summary>Hot temperatures and a low 1% low in warning colours (see Alerts).</summary>
+    public bool WarningColors { get; set; }
     public ShowMode Show { get; set; } = ShowMode.Game;
     /// <summary>UI language code (en, tr, ...); null = follow the Windows display language.</summary>
     public string? Language { get; set; }

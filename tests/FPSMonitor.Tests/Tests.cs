@@ -579,6 +579,84 @@ public class OverlayTests
     }
 }
 
+[Collection("UI")] // Fill builds WPF runs on the shared UI thread
+public class WarningColorTests
+{
+    static readonly Settings On = new() { WarningColors = true, OnePercentLow = true, GpuPower = true };
+    static HardwareSource.Snapshot Temps(float? cpu, float? gpu) => new(34, cpu, 97, gpu, 18, 24, 14, 64, GpuPower: 220);
+
+    static Alerts After(params (float? Cpu, float? Gpu, double Fps, double? Low)[] ticks)
+    {
+        var a = new Alerts();
+        foreach (var t in ticks) a.Update(On, Temps(t.Cpu, t.Gpu), t.Fps, t.Low);
+        return a;
+    }
+
+    [Fact]
+    public void Thresholds_are_gpu_85_cpu_90_and_low_under_half_the_fps()
+    {
+        Assert.False(new Settings().WarningColors);
+        var below = After((89.9f, 84.9f, 100, 50));
+        Assert.Equal((false, false, false), (below.Cpu, below.Gpu, below.Low));
+        var a = After((90, 85, 100, 49.9));
+        Assert.Equal((true, true, true), (a.Cpu, a.Gpu, a.Low));
+        var none = After((null, null, 100, null));
+        Assert.Equal((false, false, false), (none.Cpu, none.Gpu, none.Low));
+    }
+
+    [Fact]
+    public void A_warning_holds_until_2_degrees_or_5_points_back()
+    {
+        var held = After((90, 85, 100, 40), (88.1f, 83.1f, 100, 54.9));
+        Assert.Equal((true, true, true), (held.Cpu, held.Gpu, held.Low));
+        var back = After((90, 85, 100, 40), (88, 83, 100, 55));
+        Assert.Equal((false, false, false), (back.Cpu, back.Gpu, back.Low));
+        // Once off, it needs the full threshold again.
+        var rearm = After((90, 85, 100, 40), (88, 83, 100, 55), (89, 84, 100, 52));
+        Assert.Equal((false, false, false), (rearm.Cpu, rearm.Gpu, rearm.Low));
+    }
+
+    [Fact]
+    public void Only_the_warned_value_is_marked_and_nothing_when_the_box_is_off()
+    {
+        var hw = Temps(91, 87);
+        var a = new Alerts();
+        a.Update(On, hw, 144, 60);
+        var lines = OverlayWindow.Lines(On, hw, (144, 6.9), [], 60, a);
+        Assert.Contains(("GPU", $"97%  {OverlayWindow.Hot}87°C  220W"), lines);
+        Assert.Contains(("CPU", $"34%  {OverlayWindow.Hot}91°C"), lines);
+        Assert.Contains(("FPS", $"144  6.9 ms  {OverlayWindow.Low}1% 60"), lines);
+
+        var off = new Settings { OnePercentLow = true, GpuPower = true };
+        a.Update(off, hw, 144, 60);
+        Assert.Equal((false, false, false), (a.Cpu, a.Gpu, a.Low));
+        Assert.DoesNotContain(OverlayWindow.Lines(off, hw, (144, 6.9), [], 60, a), l => l.Value.IndexOfAny([OverlayWindow.Hot, OverlayWindow.Low]) >= 0);
+    }
+
+    [Theory]
+    [InlineData("white", false, false)]
+    [InlineData("colorful", false, false)]
+    [InlineData("red", true, false)]
+    [InlineData("yellow", false, true)]
+    public void Warned_value_is_bold_when_the_text_has_the_same_color(string color, bool hotBold, bool lowBold)
+    {
+        var runs = Ui.Run(() =>
+        {
+            var tb = new System.Windows.Controls.TextBlock();
+            OverlayWindow.Fill(tb, [("GPU", $"97%  {OverlayWindow.Hot}87°C  220W"), ("FPS", $"144  {OverlayWindow.Low}1% 60")], color);
+            return tb.Inlines.OfType<System.Windows.Documents.Run>()
+                .Select(r => (r.Text, Color: ((System.Windows.Media.SolidColorBrush)r.Foreground).Color.ToString(), Bold: r.FontWeight == System.Windows.FontWeights.Bold))
+                .ToList();
+        });
+        Assert.Equal("97%  87°C  220W", string.Concat(runs.Skip(1).Take(3).Select(r => r.Text)));
+        Assert.Equal(("87°C", "#FFFF6B6B", hotBold), runs.Single(r => r.Text == "87°C"));
+        Assert.Equal(("1% 60", "#FFFFD54F", lowBold), runs.Single(r => r.Text == "1% 60"));
+        // The rest of the line keeps the chosen text color and weight.
+        Assert.All(runs.Where(r => r.Text is "97%  " or "  220W" or "144  "), r => Assert.False(r.Bold));
+        Assert.Equal(runs.Single(r => r.Text == "97%  ").Color, runs.Single(r => r.Text == "  220W").Color);
+    }
+}
+
 [Collection("UI")]
 public class LangTests
 {

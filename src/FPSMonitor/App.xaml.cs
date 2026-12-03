@@ -27,6 +27,7 @@ public partial class App : Application
     bool? manual;   // null = automatic, true/false = forced by hotkey until the game state changes
     bool lastGame;
     readonly ErrorNotifier errors = new();
+    readonly Alerts alerts = new(); // keeps warning state between ticks
     int gamePid, namePid = -1;
     string name = "";
 
@@ -142,7 +143,9 @@ public partial class App : Application
         if (!show && !ui) return;
 
         var r0 = latest ?? NoReadings;
-        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras, s.OnePercentLow ? fps.OnePercentLow(fg.Pid) : null);
+        double? low = s.OnePercentLow ? fps.OnePercentLow(fg.Pid) : null;
+        alerts.Update(s, r0.Snap, fgFps?.Fps, low);
+        var lines = OverlayWindow.Lines(s, r0.Snap, fgFps, r0.Extras, low, alerts);
         if (ui) main.Update(lines, Status(game, fg.Pid, fgFps, show), Warning(r0.Snap), PawnIoOffer(r0.Snap));
         if (!show) return;
 

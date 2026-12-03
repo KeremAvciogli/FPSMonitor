@@ -141,9 +141,15 @@
                 <CheckBox IsChecked="{Binding Vram}">
                     <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#8BD448" /><TextBlock Text="{Binding [M_Vram], Source={x:Static local:Lang.Current}}" /></StackPanel>
                 </CheckBox>
-                <CheckBox IsChecked="{Binding Ram}">
-                    <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#CE93D8" /><TextBlock Text="RAM" /></StackPanel>
-                </CheckBox>
+                <!-- Warning colours beside RAM: a row of its own would not fit a 768p screen -->
+                <WrapPanel>
+                    <CheckBox IsChecked="{Binding Ram}" Margin="0,0,16,0" MinWidth="0">
+                        <StackPanel Orientation="Horizontal"><Rectangle Style="{StaticResource Swatch}" Fill="#CE93D8" /><TextBlock Text="RAM" /></StackPanel>
+                    </CheckBox>
+                    <CheckBox IsChecked="{Binding WarningColors}" MinWidth="0"
+                              Content="{Binding [Opt_WarningColors], Source={x:Static local:Lang.Current}}"
+                              ToolTip="{Binding [Tip_WarningColors], Source={x:Static local:Lang.Current}}" />
+                </WrapPanel>
 
                 <TextBlock Text="{Binding [Mode_Title], Source={x:Static local:Lang.Current}}" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,0" />
                 <WrapPanel>

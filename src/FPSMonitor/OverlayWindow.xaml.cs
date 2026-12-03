@@ -47,6 +47,9 @@ public partial class OverlayWindow : Window
         return b;
     }
 
+    /// <summary>Put before a value in a line to show it in a warning colour, up to the next "  ": Hot = red, Low = yellow.</summary>
+    public const char Hot = '\u0001', Low = '\u0002';
+
     /// <summary>Writes the overlay lines with coloured labels; shared with the settings window preview.</summary>
     public static void Fill(TextBlock text, List<(string Label, string Value)> lines, string colorCode)
     {
@@ -58,13 +61,31 @@ public partial class OverlayWindow : Window
         {
             if (text.Inlines.Count > 0) text.Inlines.Add(new LineBreak());
             text.Inlines.Add(new Run(label.PadRight(width)) { Foreground = single ?? LabelColors.GetValueOrDefault(label, ExtraColor) });
-            text.Inlines.Add(new Run(value) { Foreground = single ?? Brushes.White });
+            var plain = single ?? Brushes.White;
+            int i = value.IndexOfAny([Hot, Low]);
+            if (i < 0)
+            {
+                text.Inlines.Add(new Run(value) { Foreground = plain });
+                continue;
+            }
+            int end = value.IndexOf("  ", i, StringComparison.Ordinal);
+            if (end < 0) end = value.Length;
+            // In the same colour as the rest of the text a warning would not stand out, so it is bold instead.
+            var warn = value[i] == Hot ? "red" : "yellow";
+            text.Inlines.Add(new Run(value[..i]) { Foreground = plain });
+            text.Inlines.Add(new Run(value[(i + 1)..end])
+            {
+                Foreground = Brush(TextColors.First(c => c.Code == warn).Hex),
+                FontWeight = warn == colorCode ? FontWeights.Bold : FontWeights.Normal,
+            });
+            text.Inlines.Add(new Run(value[end..]) { Foreground = plain });
         }
     }
 
-    /// <summary>Overlay text: fixed groups in Standard order, disabled metrics dropped, missing values as "—".</summary>
+    /// <summary>Overlay text: fixed groups in Standard order, disabled metrics dropped, missing values as "—";
+    /// values with an active warning carry a Hot or Low mark.</summary>
     public static List<(string Label, string Value)> Lines(Settings s, HardwareSource.Snapshot hw,
-        (double Fps, double Ms)? fps, IEnumerable<(string, string)> extra, double? low = null)
+        (double Fps, double Ms)? fps, IEnumerable<(string, string)> extra, double? low = null, Alerts? alerts = null)
     {
         var lines = new List<(string, string)>();
         void Add(string label, params (bool On, string Text)[] parts)
@@ -75,16 +96,17 @@ public partial class OverlayWindow : Window
         static string Pct(float? v) => v is { } x ? Invariant($"{x:0}%") : "—";
         static string Temp(float? v) => v is { } x ? Invariant($"{x:0}°C") : "—";
         static string Mem(float? used, float? total) => used is { } u && total is { } t ? Invariant($"{u:0.0} / {t:0.0} GB") : "—";
+        static string Mark(bool warn, char mark, string text) => warn ? mark + text : text;
 
         // No power sensor: the watts are left out rather than shown as "—".
-        Add("GPU", (s.GpuLoad, Pct(hw.GpuLoad)), (s.GpuTemp, Temp(hw.GpuTemp)),
+        Add("GPU", (s.GpuLoad, Pct(hw.GpuLoad)), (s.GpuTemp, Mark(alerts?.Gpu == true, Hot, Temp(hw.GpuTemp))),
             (s.GpuPower && hw.GpuPower != null, Invariant($"{hw.GpuPower:0}W")));
         Add("VRAM", (s.Vram, Mem(hw.VramUsedGb, hw.VramTotalGb)));
-        Add("CPU", (s.CpuLoad, Pct(hw.CpuLoad)), (s.CpuTemp, Temp(hw.CpuTemp)));
+        Add("CPU", (s.CpuLoad, Pct(hw.CpuLoad)), (s.CpuTemp, Mark(alerts?.Cpu == true, Hot, Temp(hw.CpuTemp))));
         Add("RAM", (s.Ram, Mem(hw.RamUsedGb, hw.RamTotalGb)));
         Add("FPS", (s.Fps, fps is { } f ? Invariant($"{f.Fps:0}") : "—"),
                    (s.FrameTime, (fps is { } g ? Invariant($"{g.Ms:0.0}") : "—") + " ms"),
-                   (s.OnePercentLow, "1% " + (low is { } l ? Invariant($"{l:0}") : "—")));
+                   (s.OnePercentLow, Mark(alerts?.Low == true, Low, "1% " + (low is { } l ? Invariant($"{l:0}") : "—"))));
         lines.AddRange(extra);
         return lines;
     }
