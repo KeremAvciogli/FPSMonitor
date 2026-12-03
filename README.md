@@ -53,14 +53,14 @@ Errors are written to `%APPDATA%\FPSMonitor\error.log`; send that file.
 TR:
 - GPU gücü: GPU satırında ekran kartının çektiği güç Watt olarak görünebiliyor (varsayılan kapalı, "Neler görünsün?" bölümünden açılır).
 - 1% low: FPS satırında son 30 saniyedeki en yavaş %1 karenin FPS'i görünebiliyor; takılmaları ortalama FPS'ten daha iyi gösterir (varsayılan kapalı).
-- Uyarı renkleri: GPU 85 °C, CPU 90 °C ve üstünde kırmızı; 1% low son 30 saniyenin ortalama FPS'inin yarısının altına düşerse sarı (varsayılan kapalı). Uyarı rengi satırın kendi rengiyle aynıysa değer kalın yazılır.
+- Uyarı renkleri: GPU 85 °C, CPU 90 °C ve üstünde kırmızı; 1% low son 30 saniyenin ortalama FPS'inin yarısının altına düşerse sarı (varsayılan kapalı). Uyarı rengi satırın kendi rengiyle aynıysa diğer uyarı rengi kullanılır (sarı yerine kırmızı, kırmızı yerine sarı).
 - Birden çok çizim zinciri (swapchain) kullanan oyunlarda FPS artık doğru: FPS, oyunun en çok kare çizen asıl görüntüsünü izliyor; ek pencere ya da katmanların kareleri FPS'e karışmıyor.
 - FPS ölçümü PresentMon'un farklı sürümlerine karşı daha sağlam: sütun adları büyük/küçük harf ve boşluk farkı gözetmeden eşleniyor; gereken bir sütun yoksa sessizce bozulmak yerine hata kaydına bir kez yazılıyor.
 
 EN:
 - GPU power: the GPU line can show the graphics card's power draw in watts (off by default, turn it on under "What to show?").
 - 1% low: the FPS line can show the FPS of the slowest 1% of frames over the last 30 seconds; it shows stutter better than average FPS (off by default).
-- Warning colors: GPU at 85 °C and CPU at 90 °C or more turn red; a 1% low under half the average FPS of the last 30 seconds turns yellow (off by default). When the warning color is the line's own color, the value is bold.
+- Warning colors: GPU at 85 °C and CPU at 90 °C or more turn red; a 1% low under half the average FPS of the last 30 seconds turns yellow (off by default). When the warning color is the line's own color, the other warning color is used (red instead of yellow, yellow instead of red).
 - Correct FPS in games that use more than one swap chain: FPS follows the game's main picture (the one drawing the most frames); frames from extra windows or layers no longer mix in.
 - FPS capture copes better with different PresentMon versions: column names are matched ignoring case and spaces, and a missing required column is written to the error log once instead of failing silently.
 

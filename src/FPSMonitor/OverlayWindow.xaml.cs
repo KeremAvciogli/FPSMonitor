@@ -50,6 +50,20 @@ public partial class OverlayWindow : Window
     /// <summary>Put before a value in a line to show it in a warning colour, up to the next "  ": Hot = red, Low = yellow.</summary>
     public const char Hot = '\u0001', Low = '\u0002';
 
+    static readonly Brush Red = Brush(TextColors.First(c => c.Code == "red").Hex), Yellow = Brush(TextColors.First(c => c.Code == "yellow").Hex);
+
+    /// <summary>
+    /// Colour of a warned value: red (Hot) or yellow (Low). In a colour its line already has (label or text) it would not
+    /// stand out, and bold is hard to see in small overlay text, so the other warning colour is used instead
+    /// (e.g. red for the 1% low beside the yellow FPS label of "colorful"); a line with both gets white and bold.
+    /// </summary>
+    public static (Brush Color, bool Bold) WarnLook(char mark, Brush label, Brush text)
+    {
+        bool InLine(Brush b) => Same(b, label) || Same(b, text);
+        var (first, second) = mark == Hot ? (Red, Yellow) : (Yellow, Red);
+        return !InLine(first) ? (first, false) : !InLine(second) ? (second, false) : (Brushes.White, true);
+    }
+
     /// <summary>Writes the overlay lines with coloured labels; shared with the settings window preview.</summary>
     public static void Fill(TextBlock text, List<(string Label, string Value)> lines, string colorCode)
     {
@@ -71,12 +85,9 @@ public partial class OverlayWindow : Window
             }
             int end = value.IndexOf("  ", i, StringComparison.Ordinal);
             if (end < 0) end = value.Length;
-            // In a colour the line already has (its label or its text) a warning would not stand out, so it is bold instead:
-            // e.g. the yellow 1% low beside the yellow FPS label of "colorful".
-            var warn = Brush(TextColors.First(c => c.Code == (value[i] == Hot ? "red" : "yellow")).Hex);
-            bool same = Same(warn, labelColor) || Same(warn, plain);
+            var (warn, bold) = WarnLook(value[i], labelColor, plain);
             text.Inlines.Add(new Run(value[..i]) { Foreground = plain });
-            text.Inlines.Add(new Run(value[(i + 1)..end]) { Foreground = warn, FontWeight = same ? FontWeights.Bold : FontWeights.Normal });
+            text.Inlines.Add(new Run(value[(i + 1)..end]) { Foreground = warn, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal });
             text.Inlines.Add(new Run(value[end..]) { Foreground = plain });
         }
     }

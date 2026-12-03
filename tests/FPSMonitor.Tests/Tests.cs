@@ -639,12 +639,14 @@ public class WarningColorTests
         Assert.DoesNotContain(OverlayWindow.Lines(off, hw, (144, 6.9), [], 60, a), l => l.Value.IndexOfAny([OverlayWindow.Hot, OverlayWindow.Low]) >= 0);
     }
 
+    const string Red = "#FFFF6B6B", Yellow = "#FFFFD54F";
+
     [Theory]
-    [InlineData("white", false, false)]
-    [InlineData("colorful", false, true)] // the 1% low is yellow like the FPS label
-    [InlineData("red", true, false)]
-    [InlineData("yellow", false, true)]
-    public void Warned_value_is_bold_when_the_text_has_the_same_color(string color, bool hotBold, bool lowBold)
+    [InlineData("white", Red, Yellow)]
+    [InlineData("colorful", Red, Red)] // the 1% low beside the yellow FPS label turns red
+    [InlineData("red", Yellow, Yellow)]
+    [InlineData("yellow", Red, Red)]
+    public void Warned_value_takes_the_other_warning_color_when_its_line_has_its_color(string color, string hot, string low)
     {
         var runs = Ui.Run(() =>
         {
@@ -655,15 +657,15 @@ public class WarningColorTests
                 .ToList();
         });
         Assert.Equal("97%  87°C  220W", string.Concat(runs.Skip(1).Take(3).Select(r => r.Text)));
-        Assert.Equal(("87°C", "#FFFF6B6B", hotBold), runs.Single(r => r.Text == "87°C"));
-        Assert.Equal(("1% 60", "#FFFFD54F", lowBold), runs.Single(r => r.Text == "1% 60"));
+        Assert.Equal(("87°C", hot, false), runs.Single(r => r.Text == "87°C"));
+        Assert.Equal(("1% 60", low, false), runs.Single(r => r.Text == "1% 60"));
         // The rest of the line keeps the chosen text color and weight.
         Assert.All(runs.Where(r => r.Text is "97%  " or "  220W" or "144  "), r => Assert.False(r.Bold));
         Assert.Equal(runs.Single(r => r.Text == "97%  ").Color, runs.Single(r => r.Text == "  220W").Color);
     }
 
     [Fact]
-    public void In_every_text_color_and_line_a_warning_differs_from_the_line_colors_or_is_bold()
+    public void In_every_text_color_and_line_a_warning_never_has_a_color_of_its_line()
     {
         string[] labels = ["GPU", "VRAM", "CPU", "RAM", "FPS", "Core #1"]; // the last one: an Advanced-mode sensor
         var wrong = Ui.Run(() =>
@@ -676,16 +678,31 @@ public class WarningColorTests
                         var tb = new System.Windows.Controls.TextBlock();
                         OverlayWindow.Fill(tb, [(label, $"1  {mark}2  3")], mode);
                         var runs = tb.Inlines.OfType<System.Windows.Documents.Run>().ToList();
-                        static System.Windows.Media.Color C(System.Windows.Documents.Run r) => ((System.Windows.Media.SolidColorBrush)r.Foreground).Color;
+                        static string C(System.Windows.Documents.Run r) => ((System.Windows.Media.SolidColorBrush)r.Foreground).Color.ToString();
                         var warn = runs.Single(r => r.Text == "2");
-                        // The line's own colors: its label and the rest of its text.
-                        bool same = runs.Where(r => r != warn).Any(r => C(r) == C(warn));
-                        if ((warn.FontWeight == System.Windows.FontWeights.Bold) != same)
-                            found.Add($"{mode}/{label}/{(mark == OverlayWindow.Hot ? "red" : "yellow")}: same color {same}, bold {!same}");
+                        // The line's own colors: its label and the rest of its text. No line has both red and yellow.
+                        var line = runs.Where(r => r != warn).Select(C).ToHashSet();
+                        var (first, second) = mark == OverlayWindow.Hot ? (Red, Yellow) : (Yellow, Red);
+                        var expected = line.Contains(first) ? second : first;
+                        bool bold = warn.FontWeight == System.Windows.FontWeights.Bold;
+                        if (C(warn) != expected || line.Contains(C(warn)) || bold)
+                            found.Add($"{mode}/{label}/{(mark == OverlayWindow.Hot ? "hot" : "low")}: {C(warn)} bold {bold}, line {string.Join(" ", line)}");
                     }
             return found;
         });
         Assert.Empty(wrong);
+    }
+
+    [Fact]
+    public void A_line_with_both_warning_colors_shows_the_warning_white_and_bold()
+    {
+        var (red, yellow) = Ui.Run(() =>
+        {
+            System.Windows.Media.Brush B(string hex) => (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(hex)!;
+            return (OverlayWindow.WarnLook(OverlayWindow.Hot, B(Red), B(Yellow)), OverlayWindow.WarnLook(OverlayWindow.Low, B(Yellow), B(Red)));
+        });
+        Assert.Equal((System.Windows.Media.Colors.White, true), (((System.Windows.Media.SolidColorBrush)red.Color).Color, red.Bold));
+        Assert.Equal((System.Windows.Media.Colors.White, true), (((System.Windows.Media.SolidColorBrush)yellow.Color).Color, yellow.Bold));
     }
 }
 
