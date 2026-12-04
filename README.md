@@ -33,15 +33,20 @@ FPS   144  6.9 ms
 
 **CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulum sırasında internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
+**Kaldırma:** Windows Ayarları → Uygulamalar → PeekFPS. PawnIO sürücüsü kalır (başka uygulamalar da kullanabilir); onu da kaldırmak için: `winget uninstall namazso.PawnIO -e`
+
 ## Usage (EN)
 Download `PeekFPS-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps PeekFPS in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the average FPS of the last 30 seconds turns yellow; the color holds until the value is 2 °C (5% of the average FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
-CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
+CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU. Uninstalling PeekFPS keeps the PawnIO driver (other apps may use it); remove it with `winget uninstall namazso.PawnIO -e`.
 
 ## Limitations
 - Old **exclusive fullscreen** games (some DX9 titles) may draw over the overlay. Borderless/windowed and most modern fullscreen games work.
 - FPS is captured with Microsoft ETW via PresentMon. Nothing is injected into the game, so the app is anti-cheat safe. PawnIO is a signed kernel driver; very strict anti-cheats may still react to drivers.
 - A game is any app in front that keeps drawing (10+ FPS) and is not a known desktop app (browsers, Discord, Steam, Office, editors...). An unlisted app that animates constantly may be treated as a game.
 - The exe is not code-signed yet, so Windows SmartScreen may warn on first run ("More info" → "Run anyway"). See the [code signing policy](CODE_SIGNING.md).
+
+## Code signing policy
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). No release is signed yet. Signed files, team roles and privacy policy: [CODE_SIGNING.md](CODE_SIGNING.md).
 
 ## Sorun bildirme / Reporting problems
 Bir hata olursa ayrıntılar `%APPDATA%\PeekFPS\error.log` dosyasına yazılır; bu dosyayı gönder (Win+R → `%APPDATA%\PeekFPS`).

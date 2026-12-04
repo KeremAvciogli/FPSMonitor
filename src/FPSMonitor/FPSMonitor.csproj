@@ -17,6 +17,8 @@
     <Version>1.6.0</Version>
     <AssemblyName>PeekFPS</AssemblyName>
     <Product>PeekFPS</Product>
+    <!-- ProductVersion = Version, without "+<commit>": code signing needs the same product version in the exe and setup -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Description>Simple in-game overlay for FPS, CPU, GPU, VRAM and RAM</Description>
     <Copyright>MIT License</Copyright>
   </PropertyGroup>

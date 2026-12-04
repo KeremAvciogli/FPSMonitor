@@ -38,6 +38,68 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build (tests, publish, installer, SHA256)
         run: .\build.ps1 -InstallInnoSetup
+
+      # --- SignPath code signing: DRAFT, NOT ACTIVE. Uncomment only after SignPath Foundation accepts the project. ---
+      # Before enabling:
+      #  - repo secret SIGNPATH_API_TOKEN; replace <ORG_ID> with the SignPath organization ID
+      #  - SignPath project "PeekFPS", signing policy "release-signing" (manual approval by the approver),
+      #    artifact configurations "exe" and "setup" with file metadata restrictions:
+      #    ProductName = PeekFPS, ProductVersion = the csproj Version; PresentMon.exe is not signed (Intel already did)
+      #  - add `actions: read` to permissions (the action downloads the artifact with github.token)
+      #  - drop the SmartScreen line from the release notes below
+      # build.ps1 made the installer from the unsigned exe, so the installer is made again from the signed exe.
+      #
+      # - name: Upload unsigned exe
+      #   id: upload-exe
+      #   uses: actions/upload-artifact@v7
+      #   with:
+      #     name: PeekFPS-exe
+      #     path: publish\PeekFPS.exe
+      # - name: Sign PeekFPS.exe
+      #   uses: signpath/github-action-submit-signing-request@v2
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: <ORG_ID>
+      #     project-slug: PeekFPS
+      #     signing-policy-slug: release-signing
+      #     artifact-configuration-slug: exe
+      #     github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+      #     wait-for-completion-timeout-in-seconds: 86400 # waits for the manual approval
+      #     output-artifact-directory: signed-exe
+      # - name: Make the installer again from the signed exe
+      #   run: |
+      #     if ((Get-AuthenticodeSignature signed-exe\PeekFPS.exe).Status -ne 'Valid') { throw 'PeekFPS.exe is not signed' }
+      #     Copy-Item signed-exe\PeekFPS.exe publish\PeekFPS.exe -Force
+      #     $version = ([xml](Get-Content src\FPSMonitor\FPSMonitor.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+      #     Remove-Item dist\PeekFPS-Setup-*
+      #     & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVer=$version" installer\FPSMonitor.iss
+      #     if ($LASTEXITCODE) { throw 'Installer build failed' }
+      # - name: Upload unsigned installer
+      #   id: upload-setup
+      #   uses: actions/upload-artifact@v7
+      #   with:
+      #     name: PeekFPS-setup
+      #     path: dist\PeekFPS-Setup-*.exe
+      # - name: Sign the installer
+      #   uses: signpath/github-action-submit-signing-request@v2
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: <ORG_ID>
+      #     project-slug: PeekFPS
+      #     signing-policy-slug: release-signing
+      #     artifact-configuration-slug: setup
+      #     github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+      #     wait-for-completion-timeout-in-seconds: 86400
+      #     output-artifact-directory: signed-setup
+      # - name: Signed installer and its SHA256 into dist
+      #   run: |
+      #     $setup = Get-Item signed-setup\PeekFPS-Setup-*.exe
+      #     if ((Get-AuthenticodeSignature $setup.FullName).Status -ne 'Valid') { throw 'Installer is not signed' }
+      #     Copy-Item $setup.FullName dist\ -Force
+      #     $hash = (Get-FileHash "dist\$($setup.Name)").Hash
+      #     "$hash  $($setup.Name)" | Set-Content "dist\$($setup.Name).sha256" -Encoding ASCII
+      # --- end of the SignPath draft ---
+
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,7 +111,8 @@ jobs:
           $test = $env:TAG -like '*-ci'
           $notes = (Get-Content changelog.md -Raw -Encoding UTF8).Trim() # written by the check step
           $hash = (Get-Content "$($setup.FullName).sha256").Split(' ')[0] # written by build.ps1
-          "$notes`n`nSHA256 ($($setup.Name)): $hash`n`nWindows SmartScreen ilk çalıştırmada uyarabilir: Ek bilgi → Yine de çalıştır" |
+          $policy = "[Code signing policy](https://github.com/$env:REPO/blob/$env:TAG/CODE_SIGNING.md)"
+          "$notes`n`nSHA256 ($($setup.Name)): $hash`n`nWindows SmartScreen ilk çalıştırmada uyarabilir: Ek bilgi → Yine de çalıştır`n`n$policy" |
               Set-Content notes.md -Encoding utf8
 
           gh release create $env:TAG $setup.FullName "$($setup.FullName).sha256" --draft --verify-tag `
