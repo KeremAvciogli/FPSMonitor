@@ -12,7 +12,9 @@
     <!-- WPF0001: Fluent ThemeMode is still marked experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>1.5.0</Version>
+    <!-- Keep only the .NET resource translations of the app's own languages (Lang.cs) -->
+    <SatelliteResourceLanguages>en;tr;de;es;fr;it;pt-BR;ru;zh-Hans;zh-Hant;ja</SatelliteResourceLanguages>
+    <Version>1.6.0</Version>
     <AssemblyName>PeekFPS</AssemblyName>
     <Product>PeekFPS</Product>
     <Description>Simple in-game overlay for FPS, CPU, GPU, VRAM and RAM</Description>

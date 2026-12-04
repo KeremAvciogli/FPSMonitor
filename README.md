@@ -49,6 +49,17 @@ Errors are written to `%APPDATA%\PeekFPS\error.log`; send that file.
 
 ## Sürüm notları / Changelog
 
+### 1.6.0
+TR:
+- Yeni ad: PeekFPS (eski adı FPSMonitor). Güncellemede ayarlar ve Windows ile başlatma kendiliğinden yeni ada taşınır.
+- Kurulum dosyası küçüldü: 51,2 MB yerine 50,9 MB (.NET'in çevirilerinden yalnızca uygulamanın 10 dili kaldı).
+- Windows ile başlatma görevi artık uygulamanın başka bir kopyası açılınca kaybolmuyor.
+
+EN:
+- New name: PeekFPS (formerly FPSMonitor). On update, settings and start with Windows move to the new name by themselves.
+- Smaller installer: 50.9 MB instead of 51.2 MB (only the app's 10 languages are kept from .NET's translations).
+- The start with Windows task no longer disappears when another copy of the app is opened.
+
 ### 1.5.0
 TR:
 - GPU gücü: GPU satırında ekran kartının çektiği güç Watt olarak görünebiliyor (varsayılan kapalı, "Neler görünsün?" bölümünden açılır).
