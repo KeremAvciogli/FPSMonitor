@@ -146,51 +146,104 @@ if ($wasRunning) { $running | Stop-Process -Force; Start-Sleep 1 } # the install
 # The real settings may still be under the old name; a1) moves them.
 $settingsBefore = Hash $(if (Test-Path $settings) { $settings } else { "$env:APPDATA\FPSMonitor\settings.json" })
 
-# An update from the last version named FPSMonitor: 1.5.0 with its data in a throwaway APPDATA, an old startup task and
-# both old ETW sessions, then this setup over it. Its "PeekFPS.exe --migrate" step inherits that APPDATA.
-# The startup task is the real one: a PeekFPS task the user did not have before is removed afterwards.
-$hadTask = @(Get-ScheduledTask -TaskPath '\' -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -in 'PeekFPS', 'FPSMonitor' }).Count -gt 0
-Check 'a0) 1.5.0 üzerine kurulum (eski adın kalıntıları)' {
-    if (-not (Test-Path $oldSetup)) { return $false, "1.5.0 setup yok: $oldSetup" }
+# a0) An update from 1.5.0, the last version named FPSMonitor, once with start with Windows off and once on. Each pass
+# installs 1.5.0 with its data in a throwaway APPDATA and both old ETW sessions running (and, when on, the startup task
+# exactly as 1.5.0 writes it), then this setup over it; its "PeekFPS.exe --migrate" step inherits that APPDATA.
+# The startup task is the real one; afterwards it is as the user had it (on = the PeekFPS task for the installed exe).
+# PowerShell unrolls a function's array, and one task alone (a CimInstance) has no Count: callers wrap it in @().
+function StartupTasks { Get-ScheduledTask -TaskPath '\' | Where-Object { $_.TaskName -in 'PeekFPS', 'FPSMonitor' } }
+function Remove-StartupTasks { foreach ($n in 'PeekFPS', 'FPSMonitor') { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue } }
+
+# Creates the startup task as the app does (Autostart.TaskXml, the same in 1.5.0); $true when schtasks succeeded.
+function New-StartupTask([string]$name, [string]$exe) {
+    $user = [Security.SecurityElement]::Escape([Security.Principal.WindowsIdentity]::GetCurrent().Name)
+    $xml = @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>$user</UserId></LogonTrigger></Triggers>
+  <Principals>
+    <Principal id="Author"><UserId>$user</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal>
+  </Principals>
+  <Settings>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+  </Settings>
+  <Actions Context="Author">
+    <Exec><Command>$([Security.SecurityElement]::Escape($exe))</Command><Arguments>--tray</Arguments></Exec>
+  </Actions>
+</Task>
+"@
+    $file = Join-Path $env:TEMP "peekfps-task-$PID.xml"
+    [IO.File]::WriteAllText($file, $xml, [Text.Encoding]::Unicode)
+    try { schtasks /create /f /tn $name /xml $file | Out-Null; $LASTEXITCODE -eq 0 } finally { Remove-Item $file }
+}
+
+# One update from 1.5.0; returns what it left behind.
+function Update-From150([bool]$autostart) {
     $tmp = Join-Path $env:TEMP "peekfps-upgrade-$PID"
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     New-Item -ItemType Directory "$tmp\FPSMonitor" -Force | Out-Null
     Set-Content "$tmp\FPSMonitor\settings.json" '{ "FontSize": 20 }' -Encoding ASCII
     Set-Content "$tmp\FPSMonitor\error.log" 'old log' -Encoding ASCII
-    $old = @('FPSMonitor', 'FPSMonitorSelfTest')
+    $old = 'FPSMonitor', 'FPSMonitorSelfTest'
     try {
+        Remove-StartupTasks
         $p = Start-Process $oldSetup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-        if ($p.ExitCode) { return $false, "1.5.0 setup çıkış kodu $($p.ExitCode)" }
-        $oldExe = "$((Get-ItemProperty $uninstallKey).InstallLocation.TrimEnd('\'))\FPSMonitor.exe"
-        Register-ScheduledTask -TaskName FPSMonitor -Action (New-ScheduledTaskAction -Execute $oldExe -Argument '--tray') `
-            -Trigger (New-ScheduledTaskTrigger -AtLogOn) -RunLevel Highest -Force | Out-Null
+        if ($p.ExitCode) { throw "1.5.0 setup çıkış kodu $($p.ExitCode)" }
+        $dir = (Get-ItemProperty $uninstallKey).InstallLocation.TrimEnd('\')
+        if ($autostart -and -not (New-StartupTask FPSMonitor "$dir\FPSMonitor.exe")) { throw '1.5.0 görevi oluşturulamadı' }
         foreach ($s in $old) { logman start $s -ets -o "$tmp\$s.etl" -p Microsoft-Windows-Kernel-Process | Out-Null }
         $realAppData = $env:APPDATA
         $env:APPDATA = $tmp
         try { $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru }
         finally { $env:APPDATA = $realAppData }
-        if ($p.ExitCode) { return $false, "setup çıkış kodu $($p.ExitCode)" }
-
-        $dir = (Get-ItemProperty $uninstallKey).InstallLocation.TrimEnd('\')
-        $moved = (Test-Path "$tmp\PeekFPS\error.log") -and -not (Test-Path "$tmp\FPSMonitor") -and
-            (Get-Content "$tmp\PeekFPS\settings.json" -Raw -ErrorAction SilentlyContinue) -match '"FontSize": 20'
+        if ($p.ExitCode) { throw "setup çıkış kodu $($p.ExitCode)" }
         $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
-        $oldLinks = @("$menu\FPSMonitor.lnk", "$env:PUBLIC\Desktop\FPSMonitor.lnk" | Where-Object { Test-Path $_ }).Count
-        $newLink = Test-Path "$menu\PeekFPS.lnk"
-        $tasks = @(Get-ScheduledTask -TaskPath '\' | Where-Object { $_.TaskName -in 'PeekFPS', 'FPSMonitor' })
-        $taskOk = "$($tasks.TaskName)" -eq 'PeekFPS' -and $tasks[0].Actions[0].Execute -eq "$dir\PeekFPS.exe"
-        $leftSessions = @(Sessions | Where-Object { $_ -in $old })
-        $entries = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' |
-            ForEach-Object { Get-ChildItem $_ } | ForEach-Object { (Get-ItemProperty $_.PSPath).DisplayName } | Where-Object { $_ -match 'FPSMonitor|PeekFPS' })
-        $oldExeLeft = Test-Path "$dir\FPSMonitor.exe"
-        $ok = $moved -and $oldLinks -eq 0 -and $newLink -and $taskOk -and $leftSessions.Count -eq 0 -and "$entries" -eq 'PeekFPS' -and -not $oldExeLeft
-        return $ok, ("ayarlar ve error.log taşındı: $moved; eski kısayol: $oldLinks, PeekFPS kısayolu: $newLink; " +
-            "görevler: $($tasks.TaskName -join ', ') (komut doğru: $taskOk); kalan eski oturum: $($leftSessions -join ', '); " +
-            "kaldırma kaydı: $($entries -join ', '); FPSMonitor.exe kaldı: $oldExeLeft; başta otomatik başlatma görevi vardı: $hadTask")
+        [pscustomobject]@{
+            Dir      = $dir
+            Tasks    = @(StartupTasks)
+            Moved    = (Test-Path "$tmp\PeekFPS\error.log") -and -not (Test-Path "$tmp\FPSMonitor") -and
+                       (Get-Content "$tmp\PeekFPS\settings.json" -Raw -ErrorAction SilentlyContinue) -match '"FontSize": 20'
+            OldLinks = @("$menu\FPSMonitor.lnk", "$env:PUBLIC\Desktop\FPSMonitor.lnk" | Where-Object { Test-Path $_ }).Count
+            NewLink  = Test-Path "$menu\PeekFPS.lnk"
+            Sessions = @(Sessions | Where-Object { $_ -in $old })
+            Entries  = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' |
+                ForEach-Object { Get-ChildItem $_ } | ForEach-Object { (Get-ItemProperty $_.PSPath).DisplayName } | Where-Object { $_ -match 'FPSMonitor|PeekFPS' })
+            OldExe   = Test-Path "$dir\FPSMonitor.exe"
+        }
     }
     finally {
         foreach ($s in Sessions | Where-Object { $_ -in $old }) { logman stop $s -ets | Out-Null }
-        if (-not $hadTask) { Unregister-ScheduledTask -TaskName PeekFPS, FPSMonitor -Confirm:$false -ErrorAction SilentlyContinue }
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
+}
+
+$hadTask = @(StartupTasks).Count -gt 0
+Check 'a0a) 1.5.0 üzerine, otomatik başlatma kapalıyken' {
+    if (-not (Test-Path $oldSetup)) { return $false, "1.5.0 setup yok: $oldSetup" }
+    $r = Update-From150 $false
+    return ($r.Tasks.Count -eq 0), "güncellemeden sonra görev: $(if ($r.Tasks.Count) { $r.Tasks.TaskName -join ', ' } else { 'yok' })"
+}
+Check 'a0b) 1.5.0 üzerine, otomatik başlatma açıkken' {
+    if (-not (Test-Path $oldSetup)) { return $false, "1.5.0 setup yok: $oldSetup" }
+    try {
+        $r = Update-From150 $true
+        $t = $r.Tasks | Where-Object { $_.TaskName -eq 'PeekFPS' }
+        $a = if ($t) { $t.Actions[0] }
+        $taskOk = $r.Tasks.Count -eq 1 -and $t -and $a.Execute -eq "$($r.Dir)\PeekFPS.exe" -and $a.Arguments -eq '--tray' -and
+            $t.Principal.RunLevel -eq 'Highest' -and $t.Triggers[0].CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger'
+        $ok = $taskOk -and $r.Moved -and $r.OldLinks -eq 0 -and $r.NewLink -and $r.Sessions.Count -eq 0 -and "$($r.Entries)" -eq 'PeekFPS' -and -not $r.OldExe
+        return $ok, ("görevler: $($r.Tasks.TaskName -join ', '); PeekFPS: $($a.Execute) $($a.Arguments), yetki $($t.Principal.RunLevel); " +
+            "ayarlar ve error.log taşındı: $($r.Moved); eski kısayol: $($r.OldLinks), PeekFPS kısayolu: $($r.NewLink); " +
+            "kalan eski oturum: $($r.Sessions -join ', '); kaldırma kaydı: $($r.Entries -join ', '); FPSMonitor.exe kaldı: $($r.OldExe)")
+    }
+    finally {
+        if (-not $hadTask) { Remove-StartupTasks }
+        elseif (-not (Get-ScheduledTask -TaskPath '\' -TaskName PeekFPS -ErrorAction SilentlyContinue)) {
+            New-StartupTask PeekFPS "$((Get-ItemProperty $uninstallKey).InstallLocation.TrimEnd('\'))\PeekFPS.exe" | Out-Null
+        }
     }
 }
 

@@ -81,8 +81,9 @@ public partial class App : Application
         hw = new HardwareSource();
         new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();
         overlay = new OverlayWindow();
-        bool autostart = Autostart.Enabled;
-        if (autostart) try { Autostart.Set(true); } catch { } // refresh the task in case the exe was moved
+        var command = Autostart.Command();
+        bool autostart = command != null;
+        if (Autostart.Stale(command)) try { Autostart.Set(true); } catch { } // the exe was moved: point the task here
         main = new MainWindow(s, this, autostart);
 
         var menu = new WinForms.ContextMenuStrip();

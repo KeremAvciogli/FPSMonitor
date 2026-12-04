@@ -827,6 +827,27 @@ public class AutostartTests
         Assert.Equal("PT0S", doc.Descendants(ns + "ExecutionTimeLimit").Single().Value);
         Assert.Equal("false", doc.Descendants(ns + "DisallowStartIfOnBatteries").Single().Value);
     }
+
+    [Fact]
+    public void Command_is_read_back_from_the_task_xml()
+    {
+        Assert.Equal(@"C:\Games & Tools\PeekFPS.exe", Autostart.CommandOf(Autostart.TaskXml(@"C:\Games & Tools\PeekFPS.exe", @"PC\kavci")));
+        Assert.Equal("", Autostart.CommandOf("not xml"));
+    }
+
+    [Fact]
+    public void Only_a_task_whose_exe_is_gone_is_taken_over()
+    {
+        var exe = Path.GetTempFileName();
+        try
+        {
+            Assert.False(Autostart.Stale(null));  // no task: start with Windows is off
+            Assert.False(Autostart.Stale(exe));   // another copy's task, e.g. the installed app while a test build runs
+            Assert.True(Autostart.Stale(exe + ".moved"));
+            Assert.True(Autostart.Stale(""));     // unreadable command
+        }
+        finally { File.Delete(exe); }
+    }
 }
 
 public class MigrationTests
@@ -871,21 +892,36 @@ public class MigrationTests
     }
 
     [Fact]
-    public void Old_task_is_replaced_and_old_sessions_are_stopped()
+    public void Old_task_whose_exe_the_update_deleted_is_moved_and_old_sessions_are_stopped()
     {
-        var calls = new List<string>();
+        int moved = 0;
         var stopped = new List<string>();
-        Migration.Run(TempDir(), TempDir(), args => { calls.Add(args); return 0; }, () => calls.Add("enable"), stopped.Add);
-        Assert.Equal(["/query /tn FPSMonitor", "enable", "/delete /f /tn FPSMonitor"], calls);
+        var deletedExe = Path.Combine(TempDir(), "FPSMonitor.exe");
+        Migration.Run(TempDir(), TempDir(), () => deletedExe, () => moved++, stopped.Add);
+        Assert.Equal(1, moved);
         Assert.Equal(["FPSMonitor", "FPSMonitorSelfTest"], stopped);
     }
 
     [Fact]
-    public void Without_an_old_task_nothing_is_created_or_deleted()
+    public void Old_task_of_an_exe_that_still_exists_is_left_alone()
     {
-        var calls = new List<string>();
-        Migration.Run(TempDir(), TempDir(), args => { calls.Add(args); return 1; }, () => calls.Add("enable"), _ => { });
-        Assert.Equal(["/query /tn FPSMonitor"], calls);
+        // e.g. FPSMonitor 1.5.0 still installed while a test build or a portable PeekFPS starts
+        var exe = Path.GetTempFileName();
+        try
+        {
+            int moved = 0;
+            Migration.Run(TempDir(), TempDir(), () => exe, () => moved++, _ => { });
+            Assert.Equal(0, moved);
+        }
+        finally { File.Delete(exe); }
+    }
+
+    [Fact]
+    public void Without_an_old_task_nothing_is_created()
+    {
+        int moved = 0;
+        Migration.Run(TempDir(), TempDir(), () => null, () => moved++, _ => { });
+        Assert.Equal(0, moved);
     }
 }
 
