@@ -8,7 +8,7 @@ using Microsoft.Win32;
 namespace FPSMonitor;
 
 /// <summary>
-/// FPSMonitor.exe --selftest: checks PresentMon, sensors, hotkey, startup task XML and the settings file
+/// PeekFPS.exe --selftest: checks PresentMon, sensors, hotkey, startup task XML and the settings file
 /// without opening any window, writes a report and exits with the number of failed checks.
 /// </summary>
 public static class SelfTest
@@ -49,7 +49,7 @@ public static class SelfTest
         return checks.Count(c => c.Result == Result.Fail);
     }
 
-    /// <summary>FPSMonitor is open (its single-instance mutex exists).</summary>
+    /// <summary>PeekFPS is open (its single-instance mutex exists).</summary>
     public static bool AppRunning()
     {
         bool open = Mutex.TryOpenExisting("FPSMonitor.SingleInstance", out var m) && m != null;
@@ -61,7 +61,7 @@ public static class SelfTest
     {
         static string Label(Result r) => r switch { Result.Pass => "GEÇTİ", Result.Fail => "KALDI", _ => "ATLANDI" };
         var sb = new StringBuilder();
-        sb.AppendLine($"FPSMonitor {typeof(SelfTest).Assembly.GetName().Version?.ToString(3)} self-test  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"PeekFPS {typeof(SelfTest).Assembly.GetName().Version?.ToString(3)} self-test  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"Windows {Environment.OSVersion.Version}, yönetici: {(admin ? "evet" : "hayır")}");
         sb.AppendLine();
         int width = checks.Max(c => c.Name.Length) + 2;
@@ -104,14 +104,14 @@ public static class SelfTest
         using var fps = new FpsSource();
         fps.Start(Session, keepAppSession: appRunning);
         return fps.InJob
-            ? new(name, Result.Pass, "FPSMonitor kapanırsa PresentMon da kapanır (Job Object)")
+            ? new(name, Result.Pass, "PeekFPS kapanırsa PresentMon da kapanır (Job Object)")
             : new(name, Result.Fail, $"atanamadı, ayrıntı: {Log.Path}");
     }
 
     static Check CheckHotkey(Shortcut hotkey, bool appRunning)
     {
         string name = $"Kısayol ({hotkey})";
-        if (appRunning) return new(name, Result.Skip, "FPSMonitor çalışıyor, kısayol onda");
+        if (appRunning) return new(name, Result.Skip, "PeekFPS çalışıyor, kısayol onda");
         const int id = 0x5E1F;
         if (!Native.RegisterHotKey(IntPtr.Zero, id, hotkey.Win32Mods | MOD_NOREPEAT, hotkey.Vk)) return new(name, Result.Fail, "başka bir uygulama kullanıyor");
         Native.UnregisterHotKey(IntPtr.Zero, id);
@@ -121,7 +121,7 @@ public static class SelfTest
     static Check CheckTaskXml()
     {
         const string name = "Zamanlanmış görev XML";
-        var doc = XDocument.Parse(Autostart.TaskXml(Environment.ProcessPath ?? "FPSMonitor.exe", WindowsIdentity.GetCurrent().Name));
+        var doc = XDocument.Parse(Autostart.TaskXml(Environment.ProcessPath ?? "PeekFPS.exe", WindowsIdentity.GetCurrent().Name));
         var ns = doc.Root!.Name.Namespace;
         bool ok = doc.Descendants(ns + "ExecutionTimeLimit").Single().Value == "PT0S"
                   && doc.Descendants(ns + "Arguments").Single().Value == "--tray";

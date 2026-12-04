@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace FPSMonitor;
 
 /// <summary>
-/// Windows Job Object with KILL_ON_JOB_CLOSE: when its last handle closes (also when FPSMonitor crashes
+/// Windows Job Object with KILL_ON_JOB_CLOSE: when its last handle closes (also when PeekFPS crashes
 /// or is killed), Windows ends every process in it.
 /// </summary>
 public sealed class JobObject : IDisposable

@@ -12,14 +12,14 @@ namespace FPSMonitor;
 /// </summary>
 public static class Autostart
 {
-    const string TaskName = "FPSMonitor";
+    const string TaskName = "PeekFPS";
 
     public static bool Enabled => Schtasks($"/query /tn {TaskName}") == 0;
 
     public static void Set(bool on)
     {
         if (!on) { Schtasks($"/delete /f /tn {TaskName}"); return; }
-        var xml = Path.Combine(Path.GetTempPath(), "FPSMonitor-task.xml");
+        var xml = Path.Combine(Path.GetTempPath(), "PeekFPS-task.xml");
         File.WriteAllText(xml, TaskXml(Environment.ProcessPath!, WindowsIdentity.GetCurrent().Name), Encoding.Unicode);
         try
         {
@@ -53,7 +53,7 @@ public static class Autostart
         </Task>
         """;
 
-    static int Schtasks(string args)
+    internal static int Schtasks(string args)
     {
         using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args)
         {

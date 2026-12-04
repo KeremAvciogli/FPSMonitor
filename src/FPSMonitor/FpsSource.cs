@@ -72,7 +72,7 @@ public sealed class FpsSource : IDisposable
     readonly Action<string> stopSession;
     string? session; // ETW session of the PresentMon this source started
 
-    public const string AppSession = "FPSMonitor", SelfTestSession = "FPSMonitorSelfTest";
+    public const string AppSession = "PeekFPS", SelfTestSession = "PeekFPSSelfTest";
 
     /// <param name="stopSession">Stops an ETW session by name; tests pass a fake.</param>
     public FpsSource(Action<string>? stopSession = null) => this.stopSession = stopSession ?? EtwSession.Stop;
@@ -99,7 +99,7 @@ public sealed class FpsSource : IDisposable
     public Action<int, double, long>? RowRead { get; set; }
 
     /// <param name="session">ETW session name; the self-test uses its own so it never stops a running app's session.</param>
-    /// <param name="keepAppSession">The self-test sets this while FPSMonitor is open, so the app's live session stays.</param>
+    /// <param name="keepAppSession">The self-test sets this while PeekFPS is open, so the app's live session stays.</param>
     public void Start(string session = AppSession, bool keepAppSession = false)
     {
         // A session left open after PresentMon was killed (crash) keeps a new PresentMon from getting any events.
@@ -125,7 +125,7 @@ public sealed class FpsSource : IDisposable
         p.BeginOutputReadLine();
     }
 
-    /// <summary>For diagnostics: the running PresentMon is in the job, so it ends when FPSMonitor ends.</summary>
+    /// <summary>For diagnostics: the running PresentMon is in the job, so it ends when PeekFPS ends.</summary>
     public bool InJob => job != null && proc != null && job.Contains(proc);
 
     /// <summary>For diagnostics: PresentMon was started and has not exited.</summary>
@@ -224,7 +224,7 @@ public sealed class FpsSource : IDisposable
 
     public (double Fps, double Ms)? Get(int pid) => Get(pid, Environment.TickCount64);
 
-    // PresentMon is in a KILL_ON_JOB_CLOSE job, so Windows ends it even if FPSMonitor crashes or is killed.
+    // PresentMon is in a KILL_ON_JOB_CLOSE job, so Windows ends it even if PeekFPS crashes or is killed.
     // If the assignment failed (logged), a crash still leaves it running until the next start's --stop_existing_session.
     // Killing PresentMon leaves its ETW session open, so Dispose stops it; after a crash the next Start does.
     public void Dispose()

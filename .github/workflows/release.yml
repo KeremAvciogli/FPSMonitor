@@ -44,8 +44,8 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          $setup = Get-Item dist\FPSMonitor-Setup-*.exe
-          $version = $setup.BaseName -replace '^FPSMonitor-Setup-'
+          $setup = Get-Item dist\PeekFPS-Setup-*.exe
+          $version = $setup.BaseName -replace '^PeekFPS-Setup-'
           $test = $env:TAG -like '*-ci'
           $notes = (Get-Content changelog.md -Raw -Encoding UTF8).Trim() # written by the check step
           $hash = (Get-Content "$($setup.FullName).sha256").Split(' ')[0] # written by build.ps1
@@ -53,4 +53,4 @@ jobs:
               Set-Content notes.md -Encoding utf8
 
           gh release create $env:TAG $setup.FullName "$($setup.FullName).sha256" --draft --verify-tag `
-              --title "FPSMonitor $version" --notes-file notes.md "--prerelease=$test"
+              --title "PeekFPS $version" --notes-file notes.md "--prerelease=$test"

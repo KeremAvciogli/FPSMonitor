@@ -5,7 +5,7 @@ using System.Text;
 namespace FPSMonitor;
 
 /// <summary>
-/// FPSMonitor.exe --fpsprobe &lt;seconds&gt;: waits up to 2 minutes for a game that stays in front for 3 s, then reads its FPS once a second
+/// PeekFPS.exe --fpsprobe &lt;seconds&gt;: waits up to 2 minutes for a game that stays in front for 3 s, then reads its FPS once a second
 /// and writes how often it was "--", the average FPS, the 1% low of the last 30 s and the path of a mid-run screenshot
 /// to fpsprobe.txt.
 /// </summary>
@@ -71,7 +71,7 @@ public static class FpsProbe
     public static string Format(string? process, int pid, IReadOnlyList<double?> samples, string? shot, double? low = null)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"FPSMonitor {typeof(FpsProbe).Assembly.GetName().Version?.ToString(3)} fpsprobe  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"PeekFPS {typeof(FpsProbe).Assembly.GetName().Version?.ToString(3)} fpsprobe  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         if (process == null) return sb.AppendLine("Süreç: 2 dk içinde önde oyun bulunamadı").ToString();
         int dashes = samples.Count(f => f == null);
         var shown = samples.OfType<double>().ToList();

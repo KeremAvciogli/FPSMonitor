@@ -1,4 +1,4 @@
-"""Renders the FPSMonitor logo (docs/logo.svg design) to icon.ico and logo.png.
+"""Renders the PeekFPS logo (docs/logo.svg design) to icon.ico and logo.png.
 
 Design on a 16-unit grid so it stays crisp at 16 px: a dark tile holding a
 miniature of the overlay - three rows, each a coloured label and a light value bar.

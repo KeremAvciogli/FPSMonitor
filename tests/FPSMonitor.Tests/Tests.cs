@@ -306,10 +306,10 @@ public class FpsSourceTests
         var stopped = new List<string>();
         var f = new FpsSource(stopped.Add);
         f.Start();
-        Assert.Equal(["FPSMonitor", "FPSMonitorSelfTest"], stopped);
+        Assert.Equal(["PeekFPS", "PeekFPSSelfTest"], stopped);
         stopped.Clear();
         f.Dispose();
-        Assert.Equal(["FPSMonitor"], stopped);
+        Assert.Equal(["PeekFPS"], stopped);
     }
 
     [Fact]
@@ -317,11 +317,11 @@ public class FpsSourceTests
     {
         var stopped = new List<string>();
         var f = new FpsSource(stopped.Add);
-        f.Start("FPSMonitorSelfTest", keepAppSession: true);
-        Assert.Equal(["FPSMonitorSelfTest"], stopped);
+        f.Start("PeekFPSSelfTest", keepAppSession: true);
+        Assert.Equal(["PeekFPSSelfTest"], stopped);
         stopped.Clear();
         f.Dispose();
-        Assert.Equal(["FPSMonitorSelfTest"], stopped);
+        Assert.Equal(["PeekFPSSelfTest"], stopped);
     }
 
     [Fact]
@@ -406,7 +406,7 @@ public class JobObjectTests
             Assert.False(job.Contains(p));
             job.Assign(p);
             Assert.True(job.Contains(p));
-            job.Dispose(); // like FPSMonitor dying: the last handle closes
+            job.Dispose(); // like PeekFPS dying: the last handle closes
             Assert.True(p.WaitForExit(5000));
         }
         finally { if (!p.HasExited) p.Kill(); }
@@ -819,13 +819,73 @@ public class AutostartTests
     [Fact]
     public void Task_xml_is_valid_escaped_and_never_times_out()
     {
-        var xml = Autostart.TaskXml(@"C:\Games & Tools\FPSMonitor.exe", @"PC\kavci");
+        var xml = Autostart.TaskXml(@"C:\Games & Tools\PeekFPS.exe", @"PC\kavci");
         var doc = System.Xml.Linq.XDocument.Parse(xml); // throws if the path broke the XML
         var ns = doc.Root!.Name.Namespace;
-        Assert.Equal(@"C:\Games & Tools\FPSMonitor.exe", doc.Descendants(ns + "Command").Single().Value);
+        Assert.Equal(@"C:\Games & Tools\PeekFPS.exe", doc.Descendants(ns + "Command").Single().Value);
         Assert.Equal("--tray", doc.Descendants(ns + "Arguments").Single().Value);
         Assert.Equal("PT0S", doc.Descendants(ns + "ExecutionTimeLimit").Single().Value);
         Assert.Equal("false", doc.Descendants(ns + "DisallowStartIfOnBatteries").Single().Value);
+    }
+}
+
+public class MigrationTests
+{
+    static string TempDir() => Path.Combine(Path.GetTempPath(), "migration-" + Guid.NewGuid());
+
+    [Fact]
+    public void Old_app_data_moves_to_the_new_folder_and_the_old_one_is_gone()
+    {
+        string root = TempDir(), oldDir = Path.Combine(root, "FPSMonitor"), newDir = Path.Combine(root, "PeekFPS");
+        Directory.CreateDirectory(oldDir);
+        File.WriteAllText(Path.Combine(oldDir, "settings.json"), """{ "FontSize": 20 }""");
+        File.WriteAllText(Path.Combine(oldDir, "error.log"), "old error");
+        try
+        {
+            Migration.MoveData(oldDir, newDir);
+            Assert.False(Directory.Exists(oldDir));
+            Assert.Equal("""{ "FontSize": 20 }""", File.ReadAllText(Path.Combine(newDir, "settings.json")));
+            Assert.Equal("old error", File.ReadAllText(Path.Combine(newDir, "error.log")));
+            Migration.MoveData(oldDir, newDir); // second start: nothing left to move
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void A_file_already_in_the_new_folder_is_kept()
+    {
+        string root = TempDir(), oldDir = Path.Combine(root, "FPSMonitor"), newDir = Path.Combine(root, "PeekFPS");
+        Directory.CreateDirectory(oldDir);
+        Directory.CreateDirectory(newDir);
+        File.WriteAllText(Path.Combine(oldDir, "error.log"), "old");
+        File.WriteAllText(Path.Combine(oldDir, "settings.json"), "{}");
+        File.WriteAllText(Path.Combine(newDir, "error.log"), "new");
+        try
+        {
+            Migration.MoveData(oldDir, newDir);
+            Assert.Equal("new", File.ReadAllText(Path.Combine(newDir, "error.log")));
+            Assert.True(File.Exists(Path.Combine(newDir, "settings.json")));
+            Assert.False(Directory.Exists(oldDir));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void Old_task_is_replaced_and_old_sessions_are_stopped()
+    {
+        var calls = new List<string>();
+        var stopped = new List<string>();
+        Migration.Run(TempDir(), TempDir(), args => { calls.Add(args); return 0; }, () => calls.Add("enable"), stopped.Add);
+        Assert.Equal(["/query /tn FPSMonitor", "enable", "/delete /f /tn FPSMonitor"], calls);
+        Assert.Equal(["FPSMonitor", "FPSMonitorSelfTest"], stopped);
+    }
+
+    [Fact]
+    public void Without_an_old_task_nothing_is_created_or_deleted()
+    {
+        var calls = new List<string>();
+        Migration.Run(TempDir(), TempDir(), args => { calls.Add(args); return 1; }, () => calls.Add("enable"), _ => { });
+        Assert.Equal(["/query /tn FPSMonitor"], calls);
     }
 }
 
@@ -911,7 +971,7 @@ public class GameDetectorTests
         Assert.True(GameDetector.IsGame("cs2", (240, 4.2)));          // windowed or fullscreen, no matter
         Assert.True(GameDetector.IsGame("javaw", (60, 16.7)));        // Minecraft Java
         Assert.False(GameDetector.IsGame("chrome", (60, 16.7)));      // video in a browser
-        Assert.False(GameDetector.IsGame("fpsmonitor", (30, 33)));    // our own settings window, case-insensitive
+        Assert.False(GameDetector.IsGame("peekfps", (30, 33)));       // our own settings window, case-insensitive
         Assert.False(GameDetector.IsGame("cs2", (5, 200)));           // barely drawing
         Assert.False(GameDetector.IsGame("cs2", null));               // not drawing at all
     }

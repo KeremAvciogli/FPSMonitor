@@ -2,7 +2,7 @@ using System.IO;
 
 namespace FPSMonitor;
 
-/// <summary>Appends unexpected errors to %APPDATA%\FPSMonitor\error.log so testers can send it.</summary>
+/// <summary>Appends unexpected errors to %APPDATA%\PeekFPS\error.log so testers can send it.</summary>
 public static class Log
 {
     public static string Path { get; set; } = // settable so tests do not write to the real log

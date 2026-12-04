@@ -39,10 +39,12 @@ public class Settings
     /// <summary>The hotkey to register; a broken value falls back to the default.</summary>
     public Shortcut GetHotkey() => Shortcut.Parse(Hotkey) ?? Shortcut.Default;
 
-    /// <summary>%APPDATA%\FPSMonitor. The APPDATA variable wins over the known folder, so a check can run in a throwaway folder.</summary>
-    public static readonly string Dir = Path.Combine(
-        Environment.GetEnvironmentVariable("APPDATA") is { Length: > 0 } appData ? appData
-            : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FPSMonitor");
+    /// <summary>%APPDATA%. The APPDATA variable wins over the known folder, so a check can run in a throwaway folder.</summary>
+    public static readonly string AppData = Environment.GetEnvironmentVariable("APPDATA") is { Length: > 0 } appData ? appData
+        : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    /// <summary>%APPDATA%\PeekFPS.</summary>
+    public static readonly string Dir = Path.Combine(AppData, "PeekFPS");
 
     public static readonly string DefaultPath = Path.Combine(Dir, "settings.json");
 

@@ -1,14 +1,14 @@
-<p align="center"><img src="docs/logo.png" width="96" alt="FPSMonitor logo"></p>
+Eski adı FPSMonitor / Formerly FPSMonitor
 
-# FPSMonitor
+<p align="center"><img src="docs/logo.png" width="96" alt="PeekFPS logo"></p>
+
+# PeekFPS
 
 A dead-simple in-game overlay: FPS, CPU and GPU usage/temperature, GPU power (W), VRAM and RAM — in the corner you choose.
 Think RivaTuner, without the 200 settings. Works on NVIDIA, AMD and Intel.
 Available in English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 中文 and 日本語.
 
-**İndir / Download:** [FPSMonitor-Setup (latest release)](../../releases/latest) — Windows 10/11, 64-bit
-
-FPSMonitor, fpsmon.com ile ilişkili değildir. / FPSMonitor is not affiliated with fpsmon.com.
+**İndir / Download:** [PeekFPS-Setup (latest release)](../../releases/latest) — Windows 10/11, 64-bit
 
 ```
 GPU   97%  71°C
@@ -19,7 +19,7 @@ FPS   144  6.9 ms
 ```
 
 ## Kullanım (TR)
-1. [Releases](../../releases/latest) sayfasından `FPSMonitor-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Başka bir şey (.NET vb.) kurman gerekmez; CPU sıcaklığı için gereken PawnIO sürücüsü de otomatik kurulur (internet gerekir). Uygulama yönetici izni ister (FPS ölçümü için gerekli).
+1. [Releases](../../releases/latest) sayfasından `PeekFPS-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Başka bir şey (.NET vb.) kurman gerekmez; CPU sıcaklığı için gereken PawnIO sürücüsü de otomatik kurulur (internet gerekir). Uygulama yönetici izni ister (FPS ölçümü için gerekli).
 2. Oyunu aç (tam ekran ya da pencereli): overlay kendiliğinden görünür. Varsayılan kısayol **Ctrl+Shift+O** ile istediğin an aç/kapa; kısayol ayarlardan değiştirilebilir (**Göster / gizle kısayolu** kutusuna tıklayıp yeni kombinasyona bas).
 3. Açılan pencereden ayarla (kapatınca tepside çalışmaya devam eder; geri açmak için tepsi simgesine çift tıkla):
    - **Ekranda nerede dursun?** Hazır köşelerden birini seç ya da **Sürükleyerek taşı**'ya basıp penceredeki küçük ekranda göstergeyi sürükle (overlay ekrandaysa o da anında birlikte kayar). **Kenarda küçük boşluk bırak** seçeneğiyle ekran kenarına yapışık ya da biraz içeride durabilir.
@@ -34,7 +34,7 @@ FPS   144  6.9 ms
 **CPU sıcaklığı "—" mi görünüyor?** CPU sıcaklığı (Intel ve AMD) PawnIO sürücüsü gerektirir. Kurulum sırasında internet yoksa penceredeki **PawnIO'yu kur** butonuna bas; yeniden başlatmaya gerek yok. Elle kurmak istersen: `winget install namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `FPSMonitor-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps FPSMonitor in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the average FPS of the last 30 seconds turns yellow; the color holds until the value is 2 °C (5% of the average FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+Download `PeekFPS-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps PeekFPS in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the average FPS of the last 30 seconds turns yellow; the color holds until the value is 2 °C (5% of the average FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
 CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU.
 
 ## Limitations
@@ -44,8 +44,8 @@ CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs 
 - The exe is not code-signed yet, so Windows SmartScreen may warn on first run ("More info" → "Run anyway"). See the [code signing policy](CODE_SIGNING.md).
 
 ## Sorun bildirme / Reporting problems
-Bir hata olursa ayrıntılar `%APPDATA%\FPSMonitor\error.log` dosyasına yazılır; bu dosyayı gönder (Win+R → `%APPDATA%\FPSMonitor`).
-Errors are written to `%APPDATA%\FPSMonitor\error.log`; send that file.
+Bir hata olursa ayrıntılar `%APPDATA%\PeekFPS\error.log` dosyasına yazılır; bu dosyayı gönder (Win+R → `%APPDATA%\PeekFPS`).
+Errors are written to `%APPDATA%\PeekFPS\error.log`; send that file.
 
 ## Sürüm notları / Changelog
 
@@ -71,8 +71,8 @@ TR:
 - PawnIO sürüm kontrolü: 2.1.0'dan eskiyse tek tıkla güncelleme öneriliyor (eski sürümler FACEIT ile çalışmıyor), güncelse uyarı çıkmıyor. Güncellemeden önce sensörler kapatılıyor; "yeniden başlatınca geçerli olur" sonucu hata sayılmıyor.
 - Hatalar oyunu bölen bir pencere yerine hata kaydına yazılıyor; her hata için bir kez tepsi bildirimi çıkıyor.
 - Ayarlar açılışta denetleniyor: geçersiz değerler varsayılana dönüyor, bozuk ayar dosyası `.bak` olarak yedekleniyor.
-- FPSMonitor çökse ya da kapatılsa da PresentMon arka planda açık kalmıyor.
-- FPSMonitor kapanınca arkasında izleme (ETW) oturumu bırakmıyor. Kalan oturum FPS ölçümünü engelleyebiliyordu.
+- PeekFPS çökse ya da kapatılsa da PresentMon arka planda açık kalmıyor.
+- PeekFPS kapanınca arkasında izleme (ETW) oturumu bırakmıyor. Kalan oturum FPS ölçümünü engelleyebiliyordu.
 - Ayarlar penceresi her dilde 768p ekrana sığıyor; Gelişmiş mod ipucu CPU, GPU ve RAM sensörlerini sayıyor.
 - Lisans bildirimleri tamamlandı: pakete dahil tüm üçüncü taraf bileşenler [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) içinde.
 
@@ -82,14 +82,14 @@ EN:
 - PawnIO version check: below 2.1.0 a one-click update is offered (older versions don't work with FACEIT); no prompt when it is current. Sensors are closed before the update, and "takes effect after a restart" is no longer reported as a failure.
 - Errors go to the error log instead of a dialog that interrupts the game, with one tray notification per error.
 - Settings are checked on load: invalid values fall back to the defaults and a broken settings file is kept as `.bak`.
-- PresentMon no longer keeps running when FPSMonitor crashes or is closed.
-- FPSMonitor no longer leaves a tracing (ETW) session behind when it closes. A leftover session could block FPS measurement.
+- PresentMon no longer keeps running when PeekFPS crashes or is closed.
+- PeekFPS no longer leaves a tracing (ETW) session behind when it closes. A leftover session could block FPS measurement.
 - The settings window fits a 768p screen in every language; the Advanced-mode hint lists CPU, GPU and RAM sensors.
 - Complete license notices: every bundled third-party component is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ### 1.4.0
 - Yeni görünüm ayarları: **Arka plan** saydamlığı (%0-100) ve **Yazı rengi** (Renkli, Beyaz, Sarı, Yeşil, Camgöbeği, Kırmızı). Overlay'e ve önizlemeye anında yansır.
-- Alt satır sadeleşti: açıklama yazısı ve Hata kaydını aç butonu kaldırıldı, sağda yalnızca sürüm numarası duruyor. Hata kaydı yine `%APPDATA%\FPSMonitor\error.log` dosyasına yazılıyor.
+- Alt satır sadeleşti: açıklama yazısı ve Hata kaydını aç butonu kaldırıldı, sağda yalnızca sürüm numarası duruyor. Hata kaydı yine `%APPDATA%\PeekFPS\error.log` dosyasına yazılıyor.
 
 ### 1.3.0
 - Dil seçimi: English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 中文, 日本語. Sağ üstteki listeden seçilir; ilk açılışta Windows'un dili kullanılır.
@@ -127,20 +127,20 @@ Requires the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isdl.php).
 ```
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
-Runs the tests and builds `dist/FPSMonitor-Setup-<version>.exe` and its `.sha256` (version from `src/FPSMonitor/FPSMonitor.csproj`).
+Runs the tests and builds `dist/PeekFPS-Setup-<version>.exe` and its `.sha256` (version from `src/FPSMonitor/FPSMonitor.csproj`).
 Releases: a `v*` tag makes GitHub Actions run the same `build.ps1` and upload the setup to a draft release;
 check it with `tools\release-check.ps1 -Tag <tag>`, then publish the draft by hand.
 
 The tests also draw every window in all 10 languages to `tests/FPSMonitor.Tests/bin/Debug/net10.0-windows/screenshots/`
 and fail if the settings window is taller than a 768p screen or a label is cut off.
-Add `-SelfTest` to run `FPSMonitor.exe --selftest` after publishing (asks for admin): it checks PresentMon, sensors,
-the hotkey, the startup task and the settings file, and writes `%APPDATA%\FPSMonitor\selftest.txt`.
+Add `-SelfTest` to run `PeekFPS.exe --selftest` after publishing (asks for admin): it checks PresentMon, sensors,
+the hotkey, the startup task and the settings file, and writes `%APPDATA%\PeekFPS\selftest.txt`.
 
 ### Yayın öncesi elle kontrol / Manual check before a release
 These need a real screen and a clean PC, so they are not automated:
 - [ ] Overlay appears by itself on top of a real game, windowed and fullscreen, with plausible FPS; the hotkey (default `Ctrl+Shift+O`) hides and shows it, and a new one picked in the settings works at once.
 - [ ] Installer on a clean PC (no PawnIO): setup downloads and installs PawnIO, then CPU temperature shows a value.
-- [ ] Kill `FPSMonitor.exe` in Task Manager (End task): `PresentMon.exe` disappears from the process list too.
+- [ ] Kill `PeekFPS.exe` in Task Manager (End task): `PresentMon.exe` disappears from the process list too.
 - [ ] Desktop shortcut starts the app after one UAC prompt; "Start with Windows" brings it to the tray after a restart.
 
 ## License

@@ -1,7 +1,7 @@
 ﻿# Builds everything into dist\: runs the tests, publishes the single-file exe, makes the installer and its SHA256.
 # Used as is by the release workflow (.github/workflows/release.yml), so a local build and a release run the same steps.
 # Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File build.ps1 [-SelfTest] [-InstallInnoSetup]
-#   -SelfTest          after publishing, run "FPSMonitor.exe --selftest" (asks for admin through UAC), print its
+#   -SelfTest          after publishing, run "PeekFPS.exe --selftest" (asks for admin through UAC), print its
 #                      report and stop if any check failed. Off by default because it needs that UAC approval.
 #   -InstallInnoSetup  install Inno Setup 6 with Chocolatey when it is missing (the release workflow uses this).
 param([switch]$SelfTest, [switch]$InstallInnoSetup)
@@ -27,18 +27,18 @@ if ($LASTEXITCODE) { throw 'Tests failed' }
 
 # No EnableCompressionInSingleFile: it unpacks every assembly into RAM (~290 MB vs ~160 MB).
 if (Test-Path publish) {
-    # A running FPSMonitor.exe from publish\ locks the folder; publish would fail later with a less clear error.
-    try { Remove-Item -Recurse -Force publish } catch { throw 'FPSMonitor açık; kapatıp tekrar deneyin' }
+    # A running PeekFPS.exe from publish\ locks the folder; publish would fail later with a less clear error.
+    try { Remove-Item -Recurse -Force publish } catch { throw 'PeekFPS açık; kapatıp tekrar deneyin' }
 }
 dotnet publish src\FPSMonitor -c Release -r win-x64 --self-contained -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 if ($LASTEXITCODE) { throw 'Publish failed' }
 
 if ($SelfTest) {
-    $report = "$env:APPDATA\FPSMonitor\selftest.txt"
+    $report = "$env:APPDATA\PeekFPS\selftest.txt"
     Remove-Item $report -ErrorAction SilentlyContinue
     # The exe's manifest requires admin, so this shows a UAC prompt; exit code = number of failed checks.
-    $p = Start-Process publish\FPSMonitor.exe -ArgumentList '--selftest' -Verb RunAs -Wait -PassThru
+    $p = Start-Process publish\PeekFPS.exe -ArgumentList '--selftest' -Verb RunAs -Wait -PassThru
     if (Test-Path $report) { Get-Content $report -Encoding UTF8 | Write-Host } else { throw "Self-test wrote no report ($report)" }
     if ($p.ExitCode -ne 0) { throw "Self-test: $($p.ExitCode) check(s) failed" }
 }
@@ -46,8 +46,8 @@ if ($SelfTest) {
 & $iscc /Q "/DAppVer=$version" installer\FPSMonitor.iss
 if ($LASTEXITCODE) { throw 'Installer build failed' }
 
-$setup = "dist\FPSMonitor-Setup-$version.exe"
+$setup = "dist\PeekFPS-Setup-$version.exe"
 $hash = (Get-FileHash $setup).Hash
-"$hash  FPSMonitor-Setup-$version.exe" | Set-Content "$setup.sha256" -Encoding ASCII
+"$hash  PeekFPS-Setup-$version.exe" | Set-Content "$setup.sha256" -Encoding ASCII
 Write-Host $setup
 Write-Host "SHA256 $hash"

@@ -188,8 +188,8 @@ public sealed class Lang : INotifyPropertyChanged
         ["Color_cyan"] = ["Cyan", "Camgöbeği", "Cyan", "Cian", "Cyan", "Ciano", "Ciano", "Голубой", "青色", "シアン"],
         ["Color_red"] = ["Red", "Kırmızı", "Rot", "Rojo", "Rouge", "Rosso", "Vermelho", "Красный", "红色", "赤"],
         ["Tray_Open"] = [
-            "Open FPSMonitor", "FPSMonitor'ü aç", "FPSMonitor öffnen", "Abrir FPSMonitor", "Ouvrir FPSMonitor",
-            "Apri FPSMonitor", "Abrir FPSMonitor", "Открыть FPSMonitor", "打开 FPSMonitor", "FPSMonitor を開く"],
+            "Open PeekFPS", "PeekFPS'i aç", "PeekFPS öffnen", "Abrir PeekFPS", "Ouvrir PeekFPS",
+            "Apri PeekFPS", "Abrir PeekFPS", "Открыть PeekFPS", "打开 PeekFPS", "PeekFPS を開く"],
         ["Tray_Toggle"] = [
             "Show / hide overlay   ({0})", "Overlay'i göster / gizle   ({0})",
             "Overlay ein-/ausblenden   ({0})", "Mostrar / ocultar overlay   ({0})",
@@ -322,8 +322,8 @@ public sealed class Lang : INotifyPropertyChanged
             "已选择 {0} 个传感器", "{0} 個のセンサーを選択中"],
         ["Language"] = ["Language", "Dil", "Sprache", "Idioma", "Langue", "Lingua", "Idioma", "Язык", "语言", "言語"],
         ["Err_Title"] = [
-            "FPSMonitor error", "FPSMonitor hatası", "FPSMonitor-Fehler", "Error de FPSMonitor", "Erreur FPSMonitor",
-            "Errore di FPSMonitor", "Erro do FPSMonitor", "Ошибка FPSMonitor", "FPSMonitor 错误", "FPSMonitor エラー"],
+            "PeekFPS error", "PeekFPS hatası", "PeekFPS-Fehler", "Error de PeekFPS", "Erreur PeekFPS",
+            "Errore di PeekFPS", "Erro do PeekFPS", "Ошибка PeekFPS", "PeekFPS 错误", "PeekFPS エラー"],
         ["Err_Saved"] = [
             "Details were saved to:", "Ayrıntılar kaydedildi:", "Details gespeichert in:", "Detalles guardados en:",
             "Détails enregistrés dans :", "Dettagli salvati in:", "Detalhes salvos em:", "Подробности сохранены в:",
@@ -335,10 +335,10 @@ public sealed class Lang : INotifyPropertyChanged
             "Não foi possível criar a tarefa de inicialização.", "Не удалось создать задачу автозапуска.",
             "无法创建开机启动任务。", "スタートアップタスクを作成できませんでした。"],
         ["Sens_Title"] = [
-            "FPSMonitor — Sensors (Advanced)", "FPSMonitor — Sensörler (Gelişmiş)", "FPSMonitor — Sensoren (Erweitert)",
-            "FPSMonitor — Sensores (Avanzado)", "FPSMonitor — Capteurs (Avancé)", "FPSMonitor — Sensori (Avanzata)",
-            "FPSMonitor — Sensores (Avançado)", "FPSMonitor — Датчики (Расширенный)", "FPSMonitor — 传感器（高级）",
-            "FPSMonitor — センサー（詳細）"],
+            "PeekFPS — Sensors (Advanced)", "PeekFPS — Sensörler (Gelişmiş)", "PeekFPS — Sensoren (Erweitert)",
+            "PeekFPS — Sensores (Avanzado)", "PeekFPS — Capteurs (Avancé)", "PeekFPS — Sensori (Avanzata)",
+            "PeekFPS — Sensores (Avançado)", "PeekFPS — Датчики (Расширенный)", "PeekFPS — 传感器（高级）",
+            "PeekFPS — センサー（詳細）"],
         ["Sens_Search"] = ["_Search:", "_Ara:", "_Suchen:", "_Buscar:", "_Rechercher :", "_Cerca:", "_Pesquisar:", "_Поиск:", "搜索(_S)：", "検索(_S):"],
         ["Sens_Help"] = [
             "Ticked sensors appear on the overlay below the standard lines. Saved when you close this window.",

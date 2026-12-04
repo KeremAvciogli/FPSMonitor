@@ -28,7 +28,7 @@ OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ## LibreHardwareMonitor and its dependencies
-The NuGet packages below are compiled into `FPSMonitor.exe` (single-file bundle) unmodified; FPSMonitor does not
+The NuGet packages below are compiled into `PeekFPS.exe` (single-file bundle) unmodified; PeekFPS does not
 change their source code. The .NET runtime and other Microsoft framework parts are not listed here.
 
 ### MPL-2.0 libraries
@@ -271,8 +271,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ## PawnIO
-PawnIO is not shipped inside FPSMonitor. The installer (or the "PawnIO'yu kur" button) installs it separately
-with `winget install namazso.PawnIO`. FPSMonitor talks to it only through LibreHardwareMonitor.
+PawnIO is not shipped inside PeekFPS. The installer (or the "PawnIO'yu kur" button) installs it separately
+with `winget install namazso.PawnIO`. PeekFPS talks to it only through LibreHardwareMonitor.
 Source: https://github.com/namazso/PawnIO
 License: GNU General Public License, version 2 or (at your option) any later version, with a special exception
 for independent modules that communicate with PawnIO only through its device IO control interface

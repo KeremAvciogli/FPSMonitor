@@ -101,7 +101,7 @@ public partial class MainWindow : Window
         try { Autostart.Set(AutostartBox.IsChecked == true); }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "FPSMonitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, "PeekFPS", MessageBoxButton.OK, MessageBoxImage.Warning);
             loaded = false;
             AutostartBox.IsChecked = Autostart.Enabled;
             loaded = true;
@@ -131,9 +131,9 @@ public partial class MainWindow : Window
         {
             PawnIoButton.IsEnabled = true;
             BindPawnIoButton();
-            if (r == PawnIoResult.Failed) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoUpdateFailed" : "Msg_PawnIoFailed"], "FPSMonitor",
+            if (r == PawnIoResult.Failed) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoUpdateFailed" : "Msg_PawnIoFailed"], "PeekFPS",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
-            else if (r == PawnIoResult.RestartNeeded) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoRestart" : "Msg_PawnIoInstallRestart"], "FPSMonitor",
+            else if (r == PawnIoResult.RestartNeeded) MessageBox.Show(this, Lang.Current[update ? "Msg_PawnIoRestart" : "Msg_PawnIoInstallRestart"], "PeekFPS",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         });
     }

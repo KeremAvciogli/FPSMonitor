@@ -13,7 +13,8 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <Version>1.5.0</Version>
-    <Product>FPSMonitor</Product>
+    <AssemblyName>PeekFPS</AssemblyName>
+    <Product>PeekFPS</Product>
     <Description>Simple in-game overlay for FPS, CPU, GPU, VRAM and RAM</Description>
     <Copyright>MIT License</Copyright>
   </PropertyGroup>

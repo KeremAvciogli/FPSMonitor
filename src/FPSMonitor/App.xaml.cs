@@ -10,6 +10,7 @@ public partial class App : Application
 {
     const int HotkeyId = 1;
     const uint MOD_NOREPEAT = 0x4000;
+    // Still the old name: the installer (AppMutex) and versions named FPSMonitor find a running app by it.
     const string InstanceName = "FPSMonitor.SingleInstance";
 
     Mutex? mutex;
@@ -44,6 +45,7 @@ public partial class App : Application
     {
         // Diagnostics only: no window, no tray icon, no single-instance lock; exit code = failed checks.
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest.Run()); return; }
+        if (e.Args.Contains("--migrate")) { Migration.Run(); Shutdown(); return; } // run by the installer
         int probe = Array.IndexOf(e.Args, "--fpsprobe"); // --fpsprobe <seconds>, default 60
         if (probe >= 0)
         {
@@ -55,7 +57,7 @@ public partial class App : Application
         mutex = new Mutex(true, InstanceName, out bool first);
         var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Show");
         var quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Quit");
-        // --quit: close a running FPSMonitor the same way as the tray's Exit (for scripts); never starts one.
+        // --quit: close a running PeekFPS the same way as the tray's Exit (for scripts); never starts one.
         if (e.Args.Contains("--quit")) { if (!first) quitSignal.Set(); Shutdown(); return; }
         if (!first) { showSignal.Set(); Shutdown(); return; } // already running: bring its window up instead
 
@@ -72,6 +74,7 @@ public partial class App : Application
         };
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Error((Exception)ex.ExceptionObject, "crash");
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "task"); ex.SetObserved(); };
+        Migration.Run(); // before the settings are read and the startup task is checked
         s = Settings.Load();
         Lang.Current.Set(s.Language ?? Lang.Detect());
         pawnIo = PawnIo.Current().State;
@@ -96,7 +99,7 @@ public partial class App : Application
         {
             Icon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream,
                 WinForms.SystemInformation.SmallIconSize),
-            Text = "FPSMonitor",
+            Text = "PeekFPS",
             Visible = true,
             ContextMenuStrip = menu,
         };

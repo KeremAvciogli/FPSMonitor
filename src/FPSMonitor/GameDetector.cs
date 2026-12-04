@@ -8,7 +8,7 @@ public static class GameDetector
     // shortcut: fixed list of common non-game apps that also render continuously; add a user-editable list if people report misdetections.
     static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "FPSMonitor", "PresentMon", "explorer", "dwm", "ApplicationFrameHost", "SearchHost", "StartMenuExperienceHost",
+        "PeekFPS", "PresentMon", "explorer", "dwm", "ApplicationFrameHost", "SearchHost", "StartMenuExperienceHost",
         "ShellExperienceHost", "TextInputHost", "LockApp", "Taskmgr", "SystemSettings",
         "chrome", "msedge", "firefox", "opera", "opera_gx", "brave", "vivaldi", "iexplore",
         "Discord", "Spotify", "Telegram", "WhatsApp", "slack", "Teams", "ms-teams", "Zoom", "Claude", "ChatGPT",
