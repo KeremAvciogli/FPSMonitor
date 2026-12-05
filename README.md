@@ -19,7 +19,7 @@ FPS   144  6.9 ms
 ```
 
 ## Kullanım (TR)
-1. [Releases](../../releases/latest) sayfasından `PeekFPS-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Başka bir şey (.NET vb.) kurman gerekmez; CPU sıcaklığı için gereken PawnIO sürücüsü de otomatik kurulur (internet gerekir). Uygulama yönetici izni ister (FPS ölçümü için gerekli).
+1. [Releases](../../releases/latest) sayfasından `PeekFPS-Setup-x.y.z.exe`'yi indir, çalıştır ve kur. Masaüstüne ve Başlat menüsüne kısayol eklenir. Başka bir şey (.NET vb.) kurman gerekmez; CPU sıcaklığı için gereken PawnIO sürücüsü de kurulur (kurulumda ayrı seçenek, varsayılan işaretli; internet gerekir). Uygulama yönetici izni ister (FPS ölçümü için gerekli).
 2. Oyunu aç (tam ekran ya da pencereli): overlay kendiliğinden görünür. Varsayılan kısayol **Ctrl+Shift+O** ile istediğin an aç/kapa; kısayol ayarlardan değiştirilebilir (**Göster / gizle kısayolu** kutusuna tıklayıp yeni kombinasyona bas).
 3. Açılan pencereden ayarla (kapatınca tepside çalışmaya devam eder; geri açmak için tepsi simgesine çift tıkla):
    - **Ekranda nerede dursun?** Hazır köşelerden birini seç ya da **Sürükleyerek taşı**'ya basıp penceredeki küçük ekranda göstergeyi sürükle (overlay ekrandaysa o da anında birlikte kayar). **Kenarda küçük boşluk bırak** seçeneğiyle ekran kenarına yapışık ya da biraz içeride durabilir.
@@ -36,8 +36,8 @@ FPS   144  6.9 ms
 **Kaldırma:** Windows Ayarları → Uygulamalar → PeekFPS. PawnIO sürücüsü kalır (başka uygulamalar da kullanabilir); onu da kaldırmak için: `winget uninstall namazso.PawnIO -e`
 
 ## Usage (EN)
-Download `PeekFPS-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps PeekFPS in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the average FPS of the last 30 seconds turns yellow; the color holds until the value is 2 °C (5% of the average FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
-CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it automatically (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU. Uninstalling PeekFPS keeps the PawnIO driver (other apps may use it); remove it with `winget uninstall namazso.PawnIO -e`.
+Download `PeekFPS-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it (adds desktop and Start menu shortcuts, also installs the PawnIO driver needed for CPU temperature, a setup option checked by default; nothing else such as .NET is needed; uninstall from Windows Settings). The app needs admin for FPS capture. Start a game and the overlay appears; the default hotkey **Ctrl+Shift+O** toggles it any time and can be changed in the settings (click the shortcut box and press a new combination). Settings live in the app window (closing it keeps PeekFPS in the tray; double-click the tray icon to reopen): position (pick a preset, or press "Sürükleyerek taşı" and drag the preview on the mini screen; the real overlay follows live if it is showing; optional gap from the screen edge), language (10 languages, picked from Windows on first run), when to show it (while a game runs, always, or never), metrics, overlay background opacity and text color, Standard/Advanced mode (Advanced lets you add any CPU, GPU or RAM sensor: per-core temps, clocks, power, load). 1% low: the average of the slowest 1% of frames over the last 30 seconds (frame-based, the CapFrameX/FrameView method). Warning colors (off by default): GPU at 85 °C or more and CPU at 90 °C or more turn red, a 1% low under half the average FPS of the last 30 seconds turns yellow; the color holds until the value is 2 °C (5% of the average FPS for the 1% low) back. Tick "start with Windows" to launch it silently at logon (a scheduled task, no UAC prompt). Start with `--tray` to skip the window.
+CPU temperature (Intel and AMD) needs the PawnIO driver: the installer installs it unless its option is unticked (needs internet), or press "PawnIO'yu kur" in the window, or run `winget install namazso.PawnIO -e`. CPU usage and RAM are read directly from Windows and work on any CPU. Uninstalling PeekFPS keeps the PawnIO driver (other apps may use it); remove it with `winget uninstall namazso.PawnIO -e`.
 
 ## Limitations
 - Old **exclusive fullscreen** games (some DX9 titles) may draw over the overlay. Borderless/windowed and most modern fullscreen games work.
@@ -53,6 +53,13 @@ Bir hata olursa ayrıntılar `%APPDATA%\PeekFPS\error.log` dosyasına yazılır;
 Errors are written to `%APPDATA%\PeekFPS\error.log`; send that file.
 
 ## Sürüm notları / Changelog
+
+### 1.6.1
+TR:
+- Kurulumda PawnIO artık ayrı bir seçenek (varsayılan işaretli). İşareti kaldırırsan kurulmaz; sonradan penceredeki **PawnIO'yu kur** butonuyla kurabilirsin.
+
+EN:
+- PawnIO is now a separate option in setup (checked by default). Untick it to skip the driver; the **PawnIO'yu kur** button in the window can install it later.
 
 ### 1.6.0
 TR:

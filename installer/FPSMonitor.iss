@@ -58,8 +58,19 @@ italian.PawnIoStatus=Installazione del driver PawnIO...
 portuguese.PawnIoStatus=Instalando o driver PawnIO...
 russian.PawnIoStatus=Установка драйвера PawnIO...
 japanese.PawnIoStatus=PawnIO ドライバーをインストールしています...
+english.PawnIoTask=Install the PawnIO driver (needed for CPU temperature, needs internet, can be removed later)
+turkish.PawnIoTask=PawnIO sürücüsünü kur (CPU sıcaklığı için gerekli, internet gerekir, sonradan kaldırılabilir)
+german.PawnIoTask=PawnIO-Treiber installieren (für die CPU-Temperatur nötig, braucht Internet, später entfernbar)
+spanish.PawnIoTask=Instalar el controlador PawnIO (necesario para la temperatura de la CPU, requiere internet, se puede quitar después)
+french.PawnIoTask=Installer le pilote PawnIO (nécessaire pour la température du CPU, requiert Internet, peut être supprimé plus tard)
+italian.PawnIoTask=Installa il driver PawnIO (necessario per la temperatura della CPU, richiede Internet, rimovibile in seguito)
+portuguese.PawnIoTask=Instalar o driver PawnIO (necessário para a temperatura da CPU, requer internet, pode ser removido depois)
+russian.PawnIoTask=Установить драйвер PawnIO (нужен для температуры процессора, требуется интернет, можно удалить позже)
+japanese.PawnIoTask=PawnIO ドライバーをインストール（CPU 温度に必要、インターネット接続が必要、後で削除可能）
 
 [Tasks]
+; First, so it is not shown under the "additional shortcuts" heading. Checked by default; a silent setup installs it.
+Name: "pawnio"; Description: "{cm:PawnIoTask}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
@@ -80,13 +91,13 @@ Name: "{autoprograms}\PeekFPS"; Filename: "{app}\PeekFPS.exe"
 Name: "{autodesktop}\PeekFPS"; Filename: "{app}\PeekFPS.exe"; Tasks: desktopicon
 
 [Run]
-; .NET and the C++ runtime are inside the self-contained exe; the only external prerequisite is PawnIO,
-; installed on every setup without asking (CPU temperature on Intel and AMD needs it).
-; Its licence is freeware/proprietary, so it is not bundled: winget fetches the official signed build.
-; Skipped silently when winget is missing; the app then offers its own "PawnIO'yu kur" button.
+; .NET and the C++ runtime are inside the self-contained exe; the only external prerequisite is PawnIO
+; (CPU temperature on Intel and AMD needs it), installed when the "pawnio" task is checked (the default).
+; PawnIO is GPL-2.0-or-later (see THIRD-PARTY-NOTICES.md) and not bundled: winget fetches its official signed build.
+; Skipped silently when winget is missing or the task is unchecked; the app then offers its own "PawnIO'yu kur" button.
 Filename: "{localappdata}\Microsoft\WindowsApps\winget.exe"; \
   Parameters: "install namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"; \
-  StatusMsg: "{cm:PawnIoStatus}"; Flags: runhidden waituntilterminated skipifdoesntexist
+  StatusMsg: "{cm:PawnIoStatus}"; Flags: runhidden waituntilterminated skipifdoesntexist; Tasks: pawnio
 ; Moves settings, startup task and ETW sessions from the old name FPSMonitor now (also in a silent update), so
 ; start with Windows does not point at the deleted FPSMonitor.exe until the app is opened. Runs as Setup (elevated).
 Filename: "{app}\PeekFPS.exe"; Parameters: "--migrate"; Flags: runhidden waituntilterminated
